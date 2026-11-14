@@ -1,0 +1,64 @@
+<!-- Icon folder content with three images and text -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Icon Folder - Keep Visible</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .icon-container {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            margin: 20px;
+        }
+        .icon-item {
+            text-align: center;
+        }
+        .icon-image {
+            width: 100px;
+            height: 100px;
+            border-radius: 10px;
+            object-fit: cover;
+            margin-bottom: 10px;
+            border: 2px solid var(--primary);
+        }
+        .icon-text {
+            font-size: 14px;
+            color: var(--text-main);
+            font-weight: 500;
+        }
+        .keep-visible {
+            color: var(--primary);
+            font-weight: 600;
+            margin-top: 20px;
+            display: block;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="icon-container">
+        <div class="icon-item">
+            <img src="icon1.jpg" alt="Icon 1" class="icon-image">
+            <div class="icon-text">Image 1</div>
+        </div>
+        <div class="icon-item">
+            <img src="icon2.jpg" alt="Icon 2" class="icon-image">
+            <div class="icon-text">Image 2</div>
+        </div>
+        <div class="icon-item">
+            <img src="icon3.jpg" alt="Icon 3" class="icon-image">
+            <div class="icon-text">Image 3</div>
+        </div>
+    </div>
+    <div class="keep-visible">
+        Don't make this text disappear!
+    </div>
+</body>
+</html>

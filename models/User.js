@@ -13,6 +13,11 @@ const User = sequelize.define('User', {
     allowNull: false,
     defaultValue: 'vendor'
   },
+  accessLevel: {
+    type: DataTypes.ENUM('view', 'edit', 'head'),
+    allowNull: false,
+    defaultValue: 'edit'
+  },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }

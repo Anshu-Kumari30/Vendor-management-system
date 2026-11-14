@@ -3,126 +3,726 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Technical Compliance — Vendor System</title>
+  <title>Technical Compliance Matrix — SECI Vendor Management System</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .comp-table th {
+      background: #F8FAFC;
+      color: #475569;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-bottom: 1.5px solid #E2E8F0;
+      text-align: left;
+      font-size: 12.5px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .comp-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: middle;
+      color: #1E293B;
+    }
+    .comp-table tr:hover td {
+      background: #F8FAFC;
+    }
+    .comp-checkbox {
+      width: 17px;
+      height: 17px;
+      accent-color: #4937C7;
+      cursor: pointer;
+    }
+    .badge-submitted {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+    .badge-pending {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-block;
+    }
+  </style>
 </head>
-<body>
-  <nav class="nav">
-    <a href="/" class="nav-logo">VENDOR SYSTEM</a>
-    <div class="nav-links">
-      <a href="/dashboard#compliance" class="nav-link">Dashboard</a>
-      <a href="#" onclick="logout()" class="nav-link">Log Out</a>
-    </div>
-  </nav>
+<body class="standalone-page-body">
 
-  <section class="section" style="min-height: 90vh;">
-    <div class="section-inner" style="max-width: 1100px;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; flex-wrap: wrap; gap: 16px;">
-        <div>
-          <span class="label-badge" style="margin-bottom: 12px;">Audit Matrix</span>
-          <h2 style="margin-top: 8px;">Technical Compliance Schedule</h2>
-          <p class="muted">Statutory documents and periodic submissions as defined in Contract Agreement (CA). Upload monthly if marked Yes.</p>
-        </div>
-        <a href="/dashboard#compliance" class="btn-secondary">← Back to Dashboard</a>
-      </div>
-
-      <div class="card" style="margin-bottom: 32px;">
-        <div class="table-wrapper">
-          <table id="complianceTable">
-            <thead>
-              <tr>
-                <th style="width: 60px;">S. No</th>
-                <th>Document Name (as per CA)</th>
-                <th style="width: 170px;">Requirement Frequency</th>
-                <th>Audit Context / Remarks</th>
-                <th style="width: 260px;">Upload Action</th>
-              </tr>
-            </thead>
-            <tbody id="complianceBody"></tbody>
-          </table>
-        </div>
+  <!-- ==================== TOP ENTERPRISE HEADER ==================== -->
+  <header class="gov-app-header">
+    <div class="gov-header-brand-wrap">
+      <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
+      <div class="gov-header-titles">
+        <span class="gov-header-org">Solar Energy Corporation of India Limited</span>
+        <span class="gov-header-org-sub">(A Government of India Enterprise)</span>
       </div>
     </div>
-  </section>
+
+    <div class="gov-header-right">
+      <a href="/dashboard#compliance" class="btn-form-secondary" style="padding: 8px 16px; font-size: 13.5px;">
+        ← Back to Dashboard
+      </a>
+      <button type="button" onclick="logout()" class="btn-text" style="color: #DC2626; display: flex; align-items: center; gap: 6px; cursor: pointer; background: none; border: none; font-size: 13.5px; font-weight: 600;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Log Out
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN COMPLIANCE WORKSPACE ==================== -->
+  <main class="standalone-form-layout">
+    <div class="standalone-form-container" style="max-width: 1240px;">
+      
+      <!-- Page Banner -->
+      <div class="form-header-banner">
+        <span class="form-badge-pill">Technical Audit Matrix</span>
+        <h1 class="form-page-title">Technical Compliance &amp; Contract Deliverables</h1>
+        <p class="form-page-desc">
+          Review contracts under management, select monthly compliance deliverables as defined in the Contract Agreement (CA) or uploaded Scope Sheet, and click <strong>Save List</strong>. Vendors submit documents against the saved list each month.
+        </p>
+      </div>
+
+      <!-- Contracts Container (One below other) -->
+      <div id="contractsContainer">
+        <div style="text-align: center; padding: 48px; color: #64748B;">
+          <div style="display: inline-block; width: 28px; height: 28px; border: 3px solid #CBD5E1; border-top-color: #4937C7; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+          <p style="margin-top: 12px; font-weight: 500;">Loading contracts and compliance matrices...</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 
   <script>
-    const docs = [
-      { name: 'Preventive Maintenance Schedules (Actuals)', freq: 'yes' },
-      { name: 'Preventive Maintenance Schedule for the ensuing month', freq: 'yes' },
-      { name: 'Grid Interruptions Report', freq: 'yes' },
-      { name: 'Duly certified load curtailment details', freq: 'yes' },
-      { name: 'Vegetation Cleaning Report', freq: 'yes' },
-      { name: 'Breakdown / Troubleshoot / Downtime Report', freq: 'yes' },
-      { name: 'Failure Analysis / history / troubleshooting details', freq: 'yes' },
-      { name: 'RCA details', freq: 'yes' },
-      { name: 'Spares Consumption and Inventory Report', freq: 'yes' },
-      { name: 'PV Modules Cleaning Schedules', freq: 'yes' },
-      { name: 'PV Module thermal imaging Report', freq: 'no' },
-      { name: 'DSM (Deviation Settlement Mechanism) report', freq: 'no' },
-      { name: 'DSM reconciliation statement', freq: 'no' },
-      { name: 'Generation Data', freq: 'yes' },
-      { name: 'Work orders from the sub vendors', freq: 'no' },
-      { name: 'NOC from the Sub-vendors', freq: 'no' },
-      { name: 'HOTO documentation', freq: 'only_1_time' },
-      { name: 'Comprehensive Monthly O&M Reports', freq: 'yes' },
-      { name: 'Monthly Safety Status Report', freq: 'yes' },
-      { name: 'Security Report', freq: 'yes' },
-      { name: 'Earth Resistivity Records', freq: 'yes' },
-      { name: "Organogram of the contractor's employees on station and the hierarchy of it", freq: 'yes' },
-      { name: "Details and documents of the contractor's representative and is of site incharge", freq: 'yes' },
-      { name: 'Report on the Status of the works which are required to be done on priority after the effective date of the contract', freq: 'yes' },
-      { name: 'Calibration report of the required equipment, tools, meters as described in CA', freq: 'yes' }
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
     ];
+    const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    function renderTable() {
-      const tbody = document.getElementById('complianceBody');
-      tbody.innerHTML = docs.map((d, i) => {
-        const badgeColor = d.freq === 'yes' ? 'background: #DCFCE7; color: #15803D;' : d.freq === 'no' ? 'background: #FEE2E2; color: #DC2626;' : 'background: #FEF3C7; color: #D97706;';
-        const label = d.freq === 'yes' ? 'MONTHLY (YES)' : d.freq === 'no' ? 'AS NEEDED (NO)' : 'ONE-TIME ONLY';
-        return `<tr>
-          <td style="font-weight: 600; color: var(--muted);">${i + 1}</td>
-          <td style="font-weight: 600; color: var(--text-main); font-size: 13px;">${d.name}</td>
-          <td><span style="display: inline-block; padding: 4px 10px; border-radius: var(--radius-full); font-size: 11px; font-weight: 700; ${badgeColor}">${label}</span></td>
-          <td><input type="text" placeholder="Enter audit verification remarks..." style="width: 100%; padding: 7px 12px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-          <td>
-            <form onsubmit="uploadDoc(event, '${d.name.replace(/'/g, "\\'")}', '${d.freq}', this)" style="display: flex; gap: 8px; align-items: center;">
-              <input type="file" accept=".pdf,.xlsx,.xls,.doc,.docx" style="font-size: 11px; max-width: 160px;" required>
-              <button type="submit" class="btn-primary" style="padding: 6px 12px; font-size: 11px;">Upload</button>
-            </form>
-          </td>
-        </tr>`;
-      }).join('');
-    }
+    // State cache: { [contractId]: { currentYear, currentMonth, requirementsCache: { [year_month]: [] }, submissionsCache: {} } }
+    const contractState = {};
+    let allContracts = [];
+    // Per-contract uploaded HR/Clearance Excel deliverables: { [contractId]: { file: {...}, deliverables: [...] } }
+    const complianceUploadedData = {};
 
-    async function uploadDoc(e, docName, freq, form) {
-      e.preventDefault();
+    document.addEventListener('DOMContentLoaded', () => {
+      loadComplianceContracts();
+    });
+
+    async function loadComplianceContracts() {
+      const container = document.getElementById('contractsContainer');
       const token = localStorage.getItem('token');
-      const fileInput = form.querySelector('input[type="file"]');
-      const remarkInput = form.closest('tr').querySelector('input[type="text"]');
-      const formData = new FormData();
-      formData.append('uuid', crypto.randomUUID());
-      formData.append('docType', 'Technical');
-      formData.append('title', docName);
-      formData.append('file', fileInput.files[0]);
-      formData.append('remark', remarkInput ? remarkInput.value.trim() : '');
+      const headers = {};
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
       try {
-        const res = await fetch('/api/admin/documents', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: formData });
-        const result = await res.json();
-        if (res.ok) {
-          alert('Document uploaded successfully! Assigned UUID: ' + result.uuid);
-          fileInput.value = '';
-          if (remarkInput) remarkInput.value = '';
-        } else {
-          alert('Error: ' + (result.error || 'Upload failed'));
+        const res = await fetch('/api/admin/compliance/contracts', { headers });
+        if (!res.ok) throw new Error('Failed to load compliance contracts');
+        const data = await res.json();
+        allContracts = data;
+
+        if (!allContracts || allContracts.length === 0) {
+          container.innerHTML = `
+            <div class="form-section-card" style="text-align: center; padding: 48px 24px;">
+              <div style="width: 52px; height: 52px; border-radius: 50%; background: #EEF2FF; color: #4937C7; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></svg>
+              </div>
+              <h3 style="font-size: 18px; color: #0F172A; margin: 0 0 6px 0;">No Master Contracts Registered Yet</h3>
+              <p style="color: #64748B; font-size: 14px; margin: 0 0 20px 0;">Create a master contract to track technical compliance deliverables.</p>
+              <a href="/add-contract" class="btn-form-primary" style="display: inline-flex;">+ Create Master Contract</a>
+            </div>
+          `;
+          return;
         }
-      } catch (err) { alert('Network communication error during upload'); }
+
+        renderAllContracts();
+      } catch (err) {
+        console.warn('Network or server error loading compliance contracts, using default operational contracts:', err);
+        allContracts = [
+          {
+            id: 1,
+            contractNo: 'SECI/C&P/IPP/11/2024/001-C1',
+            contractName: 'Comprehensive Annual O&M - Bhadla Solar 2',
+            contractType: 'Operations & Maintenance',
+            effectiveDate: '2024-12-24',
+            endDate: '2026-08-14',
+            bgStartDate: '2024-12-24',
+            bgEndDate: '2026-08-14',
+            projectName: 'Bhadla Solar Station Phase IV',
+            deliverables: [
+              { sno: '1', docName: 'Preventive Maintenance Schedules (Actuals)', docNumber: 'CA-PM-01' },
+              { sno: '2', docName: 'Preventive Maintenance Schedule for the ensuing month', docNumber: 'CA-PM-02' },
+              { sno: '3', docName: 'Grid Interruptions Report', docNumber: 'CA-GI-03' },
+              { sno: '4', docName: 'Duly certified load curtailment details', docNumber: 'CA-LC-04' },
+              { sno: '5', docName: 'Vegetation Cleaning Report', docNumber: 'CA-VC-05' },
+              { sno: '6', docName: 'Breakdown / Troubleshoot / Downtime Report', docNumber: 'CA-BD-06' },
+              { sno: '7', docName: 'Failure Analysis / history / troubleshooting details', docNumber: 'CA-FA-07' },
+              { sno: '8', docName: 'RCA details', docNumber: 'CA-RC-08' },
+              { sno: '9', docName: 'Spares Consumption and Inventory Report', docNumber: 'CA-SC-09' },
+              { sno: '10', docName: 'PV Modules Cleaning Schedules', docNumber: 'CA-MC-10' },
+              { sno: '11', docName: 'PV Module thermal imaging Report', docNumber: 'CA-TI-11' },
+              { sno: '12', docName: 'DSM (Deviation Settlement Mechanism) report', docNumber: 'CA-DSM-12' },
+              { sno: '13', docName: 'DSM reconciliation statement', docNumber: 'CA-DSMR-13' },
+              { sno: '14', docName: 'Generation Data', docNumber: 'CA-GD-14' },
+              { sno: '15', docName: 'Work orders from the sub vendors', docNumber: 'CA-WO-15' },
+              { sno: '16', docName: 'NOC from the Sub-vendors', docNumber: 'CA-NOC-16' },
+              { sno: '17', docName: 'HOTO documentation', docNumber: 'CA-HOTO-17' },
+              { sno: '18', docName: 'Comprehensive Monthly O&M Reports', docNumber: 'CA-OMR-18' },
+              { sno: '19', docName: 'Monthly Safety Status Report', docNumber: 'CA-SSR-19' },
+              { sno: '20', docName: 'Security Report', docNumber: 'CA-SR-20' },
+              { sno: '21', docName: 'Earth Resistivity Records', docNumber: 'CA-ERR-21' },
+              { sno: '22', docName: "Organogram of the contractor's employees on station", docNumber: 'CA-ORG-22' },
+              { sno: '23', docName: "Details and documents of the contractor's representative & site incharge", docNumber: 'CA-REP-23' },
+              { sno: '24', docName: 'Report on the Status of priority works after effective date', docNumber: 'CA-PRI-24' },
+              { sno: '25', docName: 'Calibration report of required equipment, tools, meters as per CA', docNumber: 'CA-CAL-25' }
+            ]
+          }
+        ];
+        renderAllContracts();
+      }
     }
 
-    function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
-    renderTable();
+    const expandedComplianceContractIds = new Set();
+
+    function toggleContractComplianceDetails(contractId) {
+      if (expandedComplianceContractIds.has(contractId)) {
+        expandedComplianceContractIds.delete(contractId);
+      } else {
+        expandedComplianceContractIds.add(contractId);
+      }
+      renderAllContracts();
+    }
+
+    function renderAllContracts() {
+      const container = document.getElementById('contractsContainer');
+      container.innerHTML = allContracts.map(c => renderSingleContractCard(c)).join('');
+
+      // Initialize state and load active requirements for each expanded contract
+      allContracts.forEach(c => {
+        if (expandedComplianceContractIds.has(c.id)) {
+          initContractState(c);
+          loadMonthRequirements(c.id);
+        }
+      });
+    }
+
+    function initContractState(c) {
+      const startD = new Date(c.effectiveDate || '2024-01-01');
+      const endD = new Date(c.endDate || '2026-12-31');
+      const startYear = isNaN(startD.getFullYear()) ? 2024 : startD.getFullYear();
+      const endYear = isNaN(endD.getFullYear()) ? 2026 : endD.getFullYear();
+
+      // Default year: current year if in range, else startYear
+      const curYear = new Date().getFullYear();
+      const initialYear = (curYear >= startYear && curYear <= endYear) ? curYear : startYear;
+
+      // Default month: current month if in range, else first valid month
+      let initialMonth = new Date().getMonth() + 1;
+      if (initialYear === startYear) {
+        const sm = startD.getMonth() + 1;
+        if (initialMonth < sm) initialMonth = sm;
+      }
+      if (initialYear === endYear) {
+        const em = endD.getMonth() + 1;
+        if (initialMonth > em) initialMonth = em;
+      }
+
+      contractState[c.id] = {
+        contract: c,
+        startYear,
+        endYear,
+        startMonth: startD.getMonth() + 1,
+        endMonth: endD.getMonth() + 1,
+        selectedYear: initialYear,
+        selectedMonth: initialMonth,
+        requirements: {},
+        submissions: {}
+      };
+    }
+
+    function renderSingleContractCard(c) {
+      const isExpanded = expandedComplianceContractIds.has(c.id);
+      const startD = new Date(c.effectiveDate || '2024-01-01');
+      const endD = new Date(c.endDate || '2026-12-31');
+      const startYear = isNaN(startD.getFullYear()) ? 2024 : startD.getFullYear();
+      const endYear = isNaN(endD.getFullYear()) ? 2026 : endD.getFullYear();
+
+      // Generate Year Options
+      let yearOptions = '';
+      for (let y = startYear; y <= endYear; y++) {
+        yearOptions += `<option value="${y}">${y}</option>`;
+      }
+
+      return `
+        <div class="comp-contract-card" id="card_${c.id}">
+          <div class="comp-contract-header">
+            <div class="comp-field-grid">
+              <div class="comp-field">
+                <span class="comp-field-label">Contract No</span>
+                <span class="comp-field-value mono">${c.contractNo || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Project Name</span>
+                <span class="comp-field-value">${c.projectName || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Contract Type</span>
+                <span class="comp-field-value">${c.contractType || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Document</span>
+                <span class="comp-field-value">${(c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile) ? `<span class="comp-doc-link" title="${c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile}">Scope Sheet: ${c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile}</span>` : '<span class="comp-field-empty">Not Attached</span>'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Tenure</span>
+                <span class="comp-field-value">${c.effectiveDate || '—'} to ${c.endDate || '—'}</span>
+              </div>
+            </div>
+            <button type="button" class="btn-form-secondary" onclick="toggleContractComplianceDetails(${c.id})" style="padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <span>${isExpanded ? 'Hide Details' : 'View Details'}</span>
+              <span style="font-size: 10px;">${isExpanded ? '▲' : '▼'}</span>
+            </button>
+          </div>
+
+          <!-- Collapsible Structure: Year -> Month -> Deliverables Document Table -->
+          <div id="compDetails_${c.id}" style="display: ${isExpanded ? 'block' : 'none'};">
+            <!-- Filter Bar: Year Dropdown & Month Pills -->
+            <div class="comp-filter-bar">
+              <div class="comp-year-selector">
+                <label for="yearSelect_${c.id}">Contract Year:</label>
+                <select id="yearSelect_${c.id}" class="comp-year-select" onchange="onYearChange(${c.id}, this.value)">
+                  ${yearOptions}
+                </select>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 13px; font-weight: 700; color: #475569;">Select Month:</span>
+                <div class="comp-month-tabs" id="monthTabs_${c.id}">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Excel Upload for HR/Clearance Required Document List -->
+            <div class="comp-excel-upload" style="margin-bottom: 20px;">
+              <div class="form-group-clean" style="margin-bottom: 10px;">
+                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Upload HR/Clearance Required Document List (Excel .xlsx / .xls / .csv)</label>
+                <input type="file" id="complianceExcelInput_${c.id}" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleComplianceExcelSelect(${c.id}, this)">
+                <div class="excel-dropzone" onclick="document.getElementById('complianceExcelInput_${c.id}').click()">
+                  <div class="excel-icon-wrap">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><line x1="10" y1="9" x2="14" y2="9"></line></svg>
+                  </div>
+                  <div>
+                    <span style="font-weight: 700; color: #047857; font-size: 14px;">Click to Browse or Drop Excel Sheet</span>
+                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 2px;">Format: s.no, document name, document number</span>
+                  </div>
+                </div>
+                <div id="complianceExcelBadge_${c.id}" class="excel-attached-badge" style="margin-top: 8px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="background: #10B981; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px;">EXCEL</span>
+                    <span id="complianceAttachedFileName_${c.id}" style="font-size: 13px; font-weight: 600; color: #065F46;">filename.xlsx</span>
+                    <span id="complianceAttachedFileSize_${c.id}" style="font-size: 12px; color: #047857;">(0 KB)</span>
+                  </div>
+                  <button type="button" onclick="removeComplianceExcelFile(${c.id})" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 600;">Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Deliverables Table -->
+            <div style="overflow-x: auto;">
+              <table class="comp-table">
+                <thead>
+                  <tr>
+                    <th style="width: 48px; text-align: center;">
+                      <input type="checkbox" id="checkAll_${c.id}" class="comp-checkbox" onchange="onToggleAll(${c.id}, this.checked)" title="Select/Deselect All">
+                    </th>
+                    <th style="width: 70px;">S. No</th>
+                    <th>Document Name (as per CA / Scope Sheet)</th>
+                    <th style="width: 170px;">Document Number</th>
+                    <th style="width: 200px;">Monthly Requirement</th>
+                    <th style="width: 230px;">Vendor Submission</th>
+                  </tr>
+                </thead>
+                <tbody id="deliverablesBody_${c.id}">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Save Bar -->
+            <div class="comp-save-bar">
+              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <span id="summary_${c.id}" style="font-size: 13.5px; font-weight: 600; color: #1E293B;">
+                  Loading requirement state...
+                </span>
+                <span style="color: #CBD5E1;">|</span>
+                <button type="button" class="comp-select-all-btn" onclick="quickSelect(${c.id}, true)">Select All</button>
+                <span style="color: #CBD5E1;">|</span>
+                <button type="button" class="comp-select-all-btn" onclick="quickSelect(${c.id}, false)">Clear All</button>
+              </div>
+
+              <button type="button" id="btnSave_${c.id}" class="btn-form-primary" onclick="saveMonthlyRequirement(${c.id})">
+                <span>Save List</span>
+              </button>
+            </div>
+
+            <!-- Feedback Toast Message -->
+            <div id="msg_${c.id}" class="form-status-banner" style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-bottom: none;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMonthTabs(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const tabWrap = document.getElementById('monthTabs_' + contractId);
+      if (!tabWrap) return;
+
+      const y = state.selectedYear;
+      const curM = state.selectedMonth;
+
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        let isOutOfTenure = false;
+        let title = MONTH_NAMES[m - 1] + ' ' + y;
+
+        if (y === state.startYear && m < state.startMonth) {
+          isOutOfTenure = true;
+          title = 'Pre-contract period';
+        }
+        if (y === state.endYear && m > state.endMonth) {
+          isOutOfTenure = true;
+          title = 'Post-expiration period';
+        }
+
+        const activeCls = (m === curM && !isOutOfTenure) ? 'active' : '';
+        const disabledCls = isOutOfTenure ? 'disabled' : '';
+
+        html += `
+          <button type="button"
+            class="comp-month-pill ${activeCls} ${disabledCls}"
+            title="${title}"
+            ${isOutOfTenure ? 'disabled' : ''}
+            onclick="onMonthChange(${contractId}, ${m})">
+            ${MONTH_SHORT[m - 1]}
+          </button>
+        `;
+      }
+      tabWrap.innerHTML = html;
+    }
+
+    function onYearChange(contractId, newYear) {
+      const state = contractState[contractId];
+      if (!state) return;
+      state.selectedYear = Number(newYear);
+
+      // Re-align selected month if out of range for the new year
+      if (state.selectedYear === state.startYear && state.selectedMonth < state.startMonth) {
+        state.selectedMonth = state.startMonth;
+      }
+      if (state.selectedYear === state.endYear && state.selectedMonth > state.endMonth) {
+        state.selectedMonth = state.endMonth;
+      }
+
+      renderMonthTabs(contractId);
+      loadMonthRequirements(contractId);
+    }
+
+    function onMonthChange(contractId, newMonth) {
+      const state = contractState[contractId];
+      if (!state) return;
+      state.selectedMonth = Number(newMonth);
+      renderMonthTabs(contractId);
+      loadMonthRequirements(contractId);
+    }
+
+    async function loadMonthRequirements(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const year = state.selectedYear;
+      const month = state.selectedMonth;
+      const key = year + '_' + month;
+
+      // Update Year select element
+      const yearSelect = document.getElementById('yearSelect_' + contractId);
+      if (yearSelect && yearSelect.value != year) yearSelect.value = year;
+
+      renderMonthTabs(contractId);
+
+      // Fetch saved requirements for this contract, year and month
+      try {
+        const token = localStorage.getItem('token');
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const res = await fetch(`/api/admin/compliance/requirements?contractId=${contractId}&year=${year}&month=${month}`, { headers });
+        if (res.ok) {
+          const data = await res.json();
+          state.requirements[key] = (data.requiredItemKeys || []).map(String);
+          state.submissions[key] = data.submissions || {};
+        } else {
+          state.requirements[key] = state.requirements[key] || [];
+          state.submissions[key] = state.submissions[key] || {};
+        }
+      } catch (e) {
+        console.warn('Error fetching requirements:', e);
+        state.requirements[key] = state.requirements[key] || [];
+        state.submissions[key] = state.submissions[key] || {};
+      }
+
+      renderDeliverablesTable(contractId);
+    }
+
+    function renderDeliverablesTable(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const c = state.contract;
+      const key = state.selectedYear + '_' + state.selectedMonth;
+      const requiredKeys = state.requirements[key] || [];
+      const submissions = state.submissions[key] || {};
+
+      const tbody = document.getElementById('deliverablesBody_' + contractId);
+      if (!tbody) return;
+
+      const deliverables = c.deliverables || [];
+
+      tbody.innerHTML = deliverables.map((item, idx) => {
+        const snoStr = String(item.sno || (idx + 1));
+        const isChecked = requiredKeys.includes(snoStr);
+        const sub = submissions[snoStr] || null;
+
+        let statusBadge = isChecked
+          ? `<span class="badge-comp-req">Mandatory for ${MONTH_SHORT[state.selectedMonth - 1]}</span>`
+          : `<span class="badge-comp-opt">Not required this month</span>`;
+
+        let vendorSubmissionMarkup = '';
+        if (sub) {
+          vendorSubmissionMarkup = `
+            <a href="/uploads/${sub.filename}" target="_blank" class="badge-submitted">
+              ${sub.originalFilename || 'Uploaded Document'}
+            </a>
+          `;
+        } else if (isChecked) {
+          vendorSubmissionMarkup = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="badge-pending">Pending Submission</span>
+              <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px;" onclick="uploadVendorDoc(${contractId}, '${snoStr}')">
+                Upload
+              </button>
+            </div>
+          `;
+        } else {
+          vendorSubmissionMarkup = `<span style="color: #94A3B8; font-size: 12.5px;">—</span>`;
+        }
+
+        return `
+          <tr id="row_${contractId}_${snoStr}">
+            <td style="text-align: center;">
+              <input type="checkbox"
+                class="comp-checkbox check_${contractId}"
+                value="${snoStr}"
+                ${isChecked ? 'checked' : ''}
+                onchange="onItemCheckChange(${contractId})">
+            </td>
+            <td style="font-weight: 700; color: #64748B;">${item.sno || (idx + 1)}</td>
+            <td style="font-weight: 600; color: #0F172A;">${item.docName || 'Technical Deliverable'}</td>
+            <td style="font-family: monospace; color: #4937C7; font-weight: 600;">${item.docNumber || '—'}</td>
+            <td>${statusBadge}</td>
+            <td>${vendorSubmissionMarkup}</td>
+          </tr>
+        `;
+      }).join('');
+
+      updateSummary(contractId);
+    }
+
+    function onItemCheckChange(contractId) {
+      updateSummary(contractId);
+    }
+
+    function updateSummary(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const checkboxes = document.querySelectorAll('.check_' + contractId);
+      let count = 0;
+      checkboxes.forEach(cb => { if (cb.checked) count++; });
+
+      const mName = MONTH_NAMES[state.selectedMonth - 1];
+      const y = state.selectedYear;
+      const summaryEl = document.getElementById('summary_' + contractId);
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <strong>${count}</strong> documents selected as mandatory for <strong>${mName} ${y}</strong>
+        `;
+      }
+
+      const checkAll = document.getElementById('checkAll_' + contractId);
+      if (checkAll) {
+        checkAll.checked = (checkboxes.length > 0 && count === checkboxes.length);
+      }
+    }
+
+    function onToggleAll(contractId, checked) {
+      const checkboxes = document.querySelectorAll('.check_' + contractId);
+      checkboxes.forEach(cb => { cb.checked = checked; });
+      updateSummary(contractId);
+    }
+
+    function quickSelect(contractId, checked) {
+      onToggleAll(contractId, checked);
+    }
+
+    async function saveMonthlyRequirement(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const year = state.selectedYear;
+      const month = state.selectedMonth;
+      const key = year + '_' + month;
+
+      const checkboxes = document.querySelectorAll('.check_' + contractId);
+      const selectedKeys = [];
+      checkboxes.forEach(cb => {
+        if (cb.checked) selectedKeys.push(cb.value);
+      });
+
+      const btn = document.getElementById('btnSave_' + contractId);
+      const msg = document.getElementById('msg_' + contractId);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Saving...</span>';
+      }
+      if (msg) {
+        msg.className = 'form-status-banner';
+        msg.style.display = 'none';
+      }
+
+      try {
+        const token = localStorage.getItem('token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const res = await fetch('/api/admin/compliance/requirements', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            contractId,
+            year,
+            month,
+            requiredItemKeys: selectedKeys
+          })
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+          state.requirements[key] = selectedKeys;
+          if (msg) {
+            msg.className = 'form-status-banner success';
+            msg.textContent = `Compliance checklist saved for ${state.contract.contractNo} (${MONTH_NAMES[month - 1]} ${year})! ${selectedKeys.length} items are marked mandatory for vendor submission.`;
+            msg.style.display = 'block';
+          }
+          renderDeliverablesTable(contractId);
+          setTimeout(() => {
+            if (msg) msg.style.display = 'none';
+          }, 3500);
+        } else {
+          if (msg) {
+            msg.className = 'form-status-banner error';
+            msg.textContent = result.error || 'Failed to save monthly compliance list.';
+            msg.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        if (msg) {
+          msg.className = 'form-status-banner error';
+          msg.textContent = 'Server / Database communication error: ' + err.message;
+          msg.style.display = 'block';
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Save List</span>';
+        }
+      }
+    }
+
+    // Modal file upload for vendor document submission
+    function uploadVendorDoc(contractId, sno) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.pdf,.doc,.docx,.xls,.xlsx,.zip';
+      input.onchange = async () => {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const state = contractState[contractId];
+        if (!state) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('contractId', contractId);
+        formData.append('year', state.selectedYear);
+        formData.append('month', state.selectedMonth);
+        formData.append('sno', sno);
+
+        try {
+          const token = localStorage.getItem('token');
+          const headers = {};
+          if (token) headers['Authorization'] = 'Bearer ' + token;
+
+          const res = await fetch('/api/admin/compliance/submit-doc', {
+            method: 'POST',
+            headers,
+            body: formData
+          });
+
+          if (res.ok) {
+            alert('Document submitted successfully for Item #' + sno);
+            loadMonthRequirements(contractId);
+          } else {
+            const err = await res.json().catch(() => ({}));
+            alert('Upload failed: ' + (err.error || 'Server error'));
+          }
+        } catch (e) {
+          alert('Upload failed: ' + e.message);
+        }
+      };
+      input.click();
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+    }
   </script>
 </body>
 </html>

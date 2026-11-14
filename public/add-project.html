@@ -3,173 +3,270 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Add Project — Vendor System</title>
+  <title>Add Project — SECI Vendor Management System</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
-  <nav class="nav">
-    <a href="/" class="nav-logo">VENDOR SYSTEM</a>
-    <div class="nav-links">
-      <a href="/dashboard" class="nav-link">Dashboard</a>
-      <a href="#" onclick="logout()" class="nav-link">Log Out</a>
+<body class="standalone-page-body">
+  <!-- ==================== TOP ENTERPRISE HEADER ==================== -->
+  <header class="gov-app-header">
+    <div class="gov-header-brand-wrap">
+      <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
+      <div class="gov-header-titles">
+        <span class="gov-header-org">Solar Energy Corporation of India Limited</span>
+        <span class="gov-header-org-sub">(A Government of India Enterprise)</span>
+      </div>
+      <div class="gov-header-divider"></div>
+      <span class="gov-header-appname">Vendor Management System</span>
     </div>
-  </nav>
 
-  <section class="section" style="min-height: 90vh;">
-    <div class="section-inner" style="max-width: 980px;">
-      <div style="margin-bottom: 32px;">
-        <span class="label-badge" style="margin-bottom: 12px;">Infrastructure Registry</span>
-        <h2 style="margin-top: 8px;">Add New Project</h2>
-        <p class="muted">Fill in the project specifications below. All engineering, capacity, and commercial terms will be tracked in the operational dashboard.</p>
+    <div class="gov-header-right">
+      <a href="/dashboard#projects" class="btn-form-secondary" style="padding: 8px 16px; font-size: 13.5px;">
+        ← Back to Projects
+      </a>
+      <button type="button" onclick="logout()" class="btn-text" style="color: #DC2626; display: flex; align-items: center; gap: 6px; cursor: pointer; background: none; border: none; font-size: 13.5px; font-weight: 600;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Log Out
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN FORM CONTAINER ==================== -->
+  <main class="standalone-form-layout">
+    <div class="standalone-form-container">
+      
+      <!-- Page Title & Scope -->
+      <div class="form-header-banner">
+        <span class="form-badge-pill">Infrastructure Registry</span>
+        <h1 class="form-page-title">Add New Project</h1>
+        <p class="form-page-desc">Fill in the project specifications below. All engineering, capacity, and commercial terms will be tracked in the operational dashboard.</p>
       </div>
 
-      <form id="projectForm" onsubmit="createProject(event)" style="display: grid; gap: 24px;">
-        <!-- Hidden UUID input (UUID is displayed in the browser URL) -->
+      <form id="projectForm" onsubmit="createProject(event)">
+        <!-- Hidden UUID input -->
         <input type="hidden" id="uuid" name="uuid">
 
-        <!-- Project Details -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">01. Project Details</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="tenderNo">Tender No. (Manual Entry)</label>
+        <!-- 01. Project Details -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>01. Project Details</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Core Site Identification</span>
+          </div>
+          <div class="form-grid-3">
+            <div class="form-group-clean">
+              <label for="tenderNo">Tender No. (Manual Entry) *</label>
               <input type="text" id="tenderNo" name="tenderNo" placeholder="e.g. SECI/C&P/IPP/11/2026/001" required>
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="stationName">Station Name</label>
+            <div class="form-group-clean">
+              <label for="stationName">Station Name *</label>
               <input type="text" id="stationName" name="stationName" placeholder="e.g. Bhadla Solar Station Phase IV" required>
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="location">Station Location</label>
-              <input type="text" id="location" name="location" placeholder="e.g. Jodhpur, Rajasthan" required>
+            <div class="form-group-clean">
+              <label for="location">Site Address (Location) *</label>
+              <textarea id="location" name="location" rows="3" placeholder="Enter full site address (e.g., Plot No. 12, Sector 5, Jodhpur, Rajasthan, PIN 342001)." required></textarea>
             </div>
           </div>
         </div>
 
-        <!-- Capacity & Technical -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">02. Capacity & Technical</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="solarCapacityMW">Solar Capacity (MW)</label>
+        <!-- 02. Capacity & Technical -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>02. Capacity & Technical</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Plant & Storage Ratings</span>
+          </div>
+          <div class="form-grid-4">
+            <div class="form-group-clean">
+              <label for="solarCapacityMW">Solar Capacity (MW)DC</label>
               <input type="number" step="0.01" id="solarCapacityMW" name="solarCapacityMW" placeholder="e.g. 250.00">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="bessCapacityMW">BESS Capacity (MW)</label>
+            <div class="form-group-clean">
+              <label for="bessCapacityMW">Solar Capacity (MW)AC</label>
               <input type="number" step="0.01" id="bessCapacityMW" name="bessCapacityMW" placeholder="e.g. 50.00">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="bessCapacityMWh">BESS Capacity (MWh)</label>
               <input type="number" step="0.01" id="bessCapacityMWh" name="bessCapacityMWh" placeholder="e.g. 100.00">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="projectType">Project Type</label>
               <input type="text" id="projectType" name="projectType" placeholder="e.g. Solar PV + BESS">
             </div>
           </div>
         </div>
 
-        <!-- Performance & Metrics -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">03. Performance & Metrics</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
+        <!-- 03. Performance & Metrics -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>03. Performance & Metrics</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Tariff & Operational Guarantees</span>
+          </div>
+          <div class="form-grid-5">
+            <div class="form-group-clean">
               <label for="commissioningDate">Commissioning Date</label>
-              <input type="date" id="commissioningDate" name="commissioningDate" placeholder="Select commissioning date">
+              <input type="date" id="commissioningDate" name="commissioningDate">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="performanceMetric">Performance Metric</label>
               <input type="text" id="performanceMetric" name="performanceMetric" placeholder="e.g. CUF > 24%">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="guaranteedParameter">Guaranteed Parameter</label>
               <input type="text" id="guaranteedParameter" name="guaranteedParameter" placeholder="e.g. 98.5% Plant Availability">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="ppaTariff">PPA Tariff (Rs/kWh)</label>
               <input type="number" step="0.0001" id="ppaTariff" name="ppaTariff" placeholder="e.g. 2.44">
+            </div>
+            <div class="form-group-clean">
+              <label for="tariffType">Tariff Type</label>
+              <select id="tariffType" name="tariffType">
+                <option value="">Select Tariff Type</option>
+                <option value="Fixed">Fixed</option>
+                <option value="Floating">Floating</option>
+                <option value="Index">Index</option>
+                <option value="Custom">Custom</option>
+              </select>
             </div>
           </div>
         </div>
 
-        <!-- Commercial & Off-take -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">04. Commercial & Off-take</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
+        <!-- 04. Commercial & Off-take -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>04. Commercial & Off-take</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">PPA Tenure & Off-Taker Structure</span>
+          </div>
+          <div class="form-grid-4">
+            <div class="form-group-clean">
               <label for="guaranteedMUs">Guaranteed Annual (MUs)</label>
-              <input type="number" step="0.01" id="guaranteedMUs" name="guaranteedMUs" placeholder="e.g. 520.50">
+              <input type="text" id="guaranteedMUs" name="guaranteedMUs" placeholder="e.g. 12.352-13.423">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="offTaker">Off-Taker Entity</label>
               <input type="text" id="offTaker" name="offTaker" placeholder="e.g. SECI / State Utility">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="ppaTenure">PPA Tenure (Years)</label>
               <input type="number" id="ppaTenure" name="ppaTenure" placeholder="e.g. 25">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="mustRun">Regulatory Status</label>
-              <div style="display: flex; align-items: center; gap: 10px; padding: 13px 16px; border: 1px solid var(--border-strong); background: #FFFFFF; border-radius: var(--radius-sm); height: 48px;">
-                <input type="checkbox" id="mustRun" name="mustRun" style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer;">
-                <span style="font-size: 13px; color: var(--text-main); font-weight: 500;">Must-Run Priority Status</span>
+              <div style="display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1.5px solid #CBD5E1; background: #FFFFFF; border-radius: 8px; min-height: 46px; box-sizing: border-box;">
+                <input type="checkbox" id="mustRun" name="mustRun" style="width: 18px; height: 18px; accent-color: #4937C7; cursor: pointer;">
+                <span style="font-size: 13.5px; color: #1E293B; font-weight: 600; cursor: pointer;" onclick="document.getElementById('mustRun').click()">Must-Run Priority Status</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Financial & Grid Connection -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">05. Financial & Connectivity</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
+        <!-- 05. Financial & Connectivity -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>05. Financial & Connectivity</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Capex & Acceptance Timeline</span>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group-clean">
               <label for="projectCost">Total Project Cost (Cr)</label>
               <input type="number" step="0.01" id="projectCost" name="projectCost" placeholder="e.g. 1150.00">
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="oaDate">Operational Acceptance  Date</label>
-              <input type="date" id="oaDate" name="oaDate" placeholder="Select OA date">
+            <div class="form-group-clean">
+              <label for="oaDate">Operational Acceptance Date</label>
+              <input type="date" id="oaDate" name="oaDate">
             </div>
           </div>
         </div>
 
-        <!-- Additional Information -->
-        <div class="card">
-          <p class="label" style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">06. Supplementary Specs</p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
+        <!-- 06. Supplementary Specs -->
+        <div class="form-section-card">
+          <div class="form-section-title">
+            <span>06. Supplementary Specs</span>
+            <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Grid Support & Contracting</span>
+          </div>
+          <div class="form-grid-specs">
+            <div class="form-group-clean">
               <label for="dsmApplications">DSM Applications</label>
-              <textarea id="dsmApplications" name="dsmApplications" placeholder="Describe DSM compliance, peak shaving, and frequency response..." style="min-height: 90px;"></textarea>
+              <textarea id="dsmApplications" name="dsmApplications" placeholder="Describe DSM compliance, peak shaving, and frequency response..."></textarea>
             </div>
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group-clean">
               <label for="degradationFactor">Annual Degradation Factor (%)</label>
               <input type="number" step="0.01" id="degradationFactor" name="degradationFactor" placeholder="e.g. 0.50">
             </div>
-            <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+            <div class="form-group-clean" style="grid-column: 1 / -1; margin-top: 6px;">
               <label for="projectContractor">EPC Project Contractor</label>
               <input type="text" id="projectContractor" name="projectContractor" placeholder="e.g. Sterling and Wilson Renewable Energy Ltd">
             </div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 16px; justify-content: flex-end; padding-top: 12px;">
-          <a href="/dashboard#projects" class="btn-secondary">Back to Dashboard</a>
-          <button type="submit" class="btn-primary">Submit Project ↗</button>
+        <!-- Form Submission Actions -->
+        <div class="form-actions-bar">
+          <a href="/dashboard#projects" class="btn-form-secondary">Back to Dashboard</a>
+          <button type="submit" id="btnSubmitProject" class="btn-form-primary">
+            <span>Submit Project</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+          </button>
         </div>
       </form>
-      <p id="projectMsg" style="margin-top: 24px; font-size: 14px; text-align: center;"></p>
+
+      <!-- Feedback / Notification banner -->
+      <div id="projectMsg" class="form-status-banner"></div>
     </div>
-  </section>
+  </main>
+
+  <!-- ==================== ADD CONTRACT ACTION MODAL POPUP ==================== -->
+  <div class="modal-overlay" id="addContractActionModal" onclick="closeSuccessModalOnBackdrop(event)">
+    <div class="modal-container" style="max-width: 480px; text-align: center; padding: 32px 28px; position: relative;">
+      <button type="button" class="modal-close-btn" onclick="closeSuccessModal()" style="position: absolute; top: 16px; right: 16px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+
+      <div style="width: 56px; height: 56px; border-radius: 50%; background: #ECFDF5; border: 2px solid #10B981; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; color: #059669;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </div>
+
+      <span class="form-badge-pill" style="margin-bottom: 8px;">Project Provisioned</span>
+      <h3 style="margin: 6px 0 8px 0; font-size: 21px; color: #0F172A; font-weight: 800;">Project Submitted Successfully</h3>
+      <p style="font-size: 14px; color: #64748B; margin: 0 0 24px 0; line-height: 1.55;">
+        Tender No: <strong id="successTenderNo" style="color: #4937C7; font-weight: 700;">—</strong> has been registered in the database. What would you like to do next?
+      </p>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+        <button type="button" id="btnPopupAddContract" onclick="navigateToAddContract()" class="btn-form-primary" style="width: 100%; justify-content: center; padding: 13px; font-size: 15px;">
+          + Add Master Contract For This Project
+        </button>
+        <button type="button" onclick="navigateToDashboard()" class="btn-form-secondary" style="width: 100%; justify-content: center; padding: 11px; font-size: 14px;">
+          Return to Projects Registry
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script>
+    async function checkVendorAccess() {
+      const token = localStorage.getItem('token');
+      if (token) {
+        try {
+          const res = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.user && data.user.role === 'vendor') {
+              alert('Vendors have view-only access to projects and contracts.');
+              window.location.href = '/dashboard#projects';
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Robust UUID generation
     function getOrGenerateUUID() {
       const urlParams = new URLSearchParams(window.location.search);
       let uuid = urlParams.get('uuid');
       if (!uuid) {
-        uuid = crypto.randomUUID();
+        uuid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9));
         urlParams.set('uuid', uuid);
         const newUrl = window.location.pathname + '?' + urlParams.toString();
         window.history.replaceState(null, '', newUrl);
@@ -180,70 +277,157 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      checkVendorAccess();
       getOrGenerateUUID();
-      const form = document.getElementById('projectForm');
-      if (form) {
-        form.addEventListener('submit', createProject);
-      }
     });
+
+    // Helper to safely get element value
+    function getSafeVal(id) {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }
+
+    function getSafeNum(id) {
+      const el = document.getElementById(id);
+      if (!el || el.value.trim() === '') return null;
+      const n = parseFloat(el.value);
+      return isNaN(n) ? null : n;
+    }
+
+    function getSafeCheck(id) {
+      const el = document.getElementById(id);
+      return el ? Boolean(el.checked) : false;
+    }
 
     async function createProject(e) {
       e.preventDefault();
       const msg = document.getElementById('projectMsg');
-      msg.textContent = '';
-      const token = localStorage.getItem('token');
-      const data = {
-        uuid: document.getElementById('uuid').value.trim() || undefined,
-        tenderNo: document.getElementById('tenderNo').value.trim(),
-        stationName: document.getElementById('stationName').value.trim(),
-        location: document.getElementById('location').value.trim(),
-        solarCapacityMW: parseFloat(document.getElementById('solarCapacityMW').value) || null,
-        bessCapacityMW: parseFloat(document.getElementById('bessCapacityMW').value) || null,
-        bessCapacityMWh: parseFloat(document.getElementById('bessCapacityMWh').value) || null,
-        projectType: document.getElementById('projectType').value.trim(),
-        commissioningDate: document.getElementById('commissioningDate').value,
-        performanceMetric: document.getElementById('performanceMetric').value.trim(),
-        guaranteedParameter: document.getElementById('guaranteedParameter').value.trim(),
-        ppaTariff: parseFloat(document.getElementById('ppaTariff').value) || null,
-        guaranteedMUs: parseFloat(document.getElementById('guaranteedMUs').value) || null,
-        offTaker: document.getElementById('offTaker').value.trim(),
-        ppaTenure: parseInt(document.getElementById('ppaTenure').value) || null,
-        mustRun: document.getElementById('mustRun').checked,
-        projectCost: parseFloat(document.getElementById('projectCost').value) || null,
-        oaDate: document.getElementById('oaDate').value,
-        dsmApplications: document.getElementById('dsmApplications').value.trim(),
-        degradationFactor: parseFloat(document.getElementById('degradationFactor').value) || null,
-        projectContractor: document.getElementById('projectContractor').value.trim()
-      };
+      const submitBtn = document.getElementById('btnSubmitProject');
+      
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>Submitting...</span>';
+      }
+      if (msg) {
+        msg.className = 'form-status-banner';
+        msg.textContent = '';
+        msg.style.display = 'none';
+      }
+
+      let createdTenderNo = '';
+
       try {
+        const token = localStorage.getItem('token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const data = {
+          uuid: getSafeVal('uuid') || undefined,
+          tenderNo: getSafeVal('tenderNo'),
+          stationName: getSafeVal('stationName'),
+          location: getSafeVal('location'),
+          solarCapacityMW: getSafeNum('solarCapacityMW'),
+          bessCapacityMW: getSafeNum('bessCapacityMW'),
+          bessCapacityMWh: getSafeNum('bessCapacityMWh'),
+          projectType: getSafeVal('projectType') || null,
+          commissioningDate: getSafeVal('commissioningDate') || null,
+          performanceMetric: getSafeVal('performanceMetric') || null,
+          guaranteedParameter: getSafeVal('guaranteedParameter') || null,
+          ppaTariff: getSafeNum('ppaTariff'),
+          tariffType: getSafeVal('tariffType') || null,
+          guaranteedMUs: getSafeNum('guaranteedMUs'),
+          offTaker: getSafeVal('offTaker') || null,
+          ppaTenure: getSafeNum('ppaTenure'),
+          mustRun: getSafeCheck('mustRun'),
+          projectCost: getSafeNum('projectCost'),
+          oaDate: getSafeVal('oaDate') || null,
+          dsmApplications: getSafeVal('dsmApplications') || null,
+          degradationFactor: getSafeNum('degradationFactor'),
+          projectContractor: getSafeVal('projectContractor') || null
+        };
+
+        createdTenderNo = data.tenderNo;
+
         const res = await fetch('/api/admin/projects', {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(data)
         });
+
         const result = await res.json();
+
         if (res.ok) {
-          msg.style.color = '#15803D';
-          msg.textContent = 'Project provisioned successfully! Tender No: ' + result.tenderNo;
+          const finalTender = result.tenderNo || createdTenderNo;
+          if (msg) {
+            msg.className = 'form-status-banner success';
+            msg.textContent = 'Project provisioned successfully in SECI registry! Tender No: ' + finalTender;
+            msg.style.display = 'block';
+          }
+          
           document.getElementById('projectForm').reset();
-          const nextUuid = crypto.randomUUID();
+          
+          // Generate new UUID for next potential entry
+          const nextUuid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('proj-' + Date.now());
           const nextParams = new URLSearchParams();
           nextParams.set('uuid', nextUuid);
           window.history.replaceState(null, '', window.location.pathname + '?' + nextParams.toString());
           document.getElementById('uuid').value = nextUuid;
-          setTimeout(() => {
-            window.location.href = '/dashboard#projects';
-          }, 1500);
+
+          // Open confirmation modal
+          openProjectSuccessModal(finalTender);
         } else {
-          msg.style.color = '#DC2626';
-          msg.textContent = result.error || 'Failed to create project';
+          if (msg) {
+            msg.className = 'form-status-banner error';
+            msg.textContent = result.error || 'Failed to provision project. Please verify all inputs.';
+            msg.style.display = 'block';
+          }
         }
       } catch (err) {
-        msg.style.color = '#DC2626';
-        msg.textContent = 'Network communication error';
+        console.error('Submission error:', err);
+        if (msg) {
+          msg.className = 'form-status-banner error';
+          msg.textContent = 'Server / Database communication error: ' + (err.message || 'Please ensure backend is running.');
+          msg.style.display = 'block';
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<span>Submit Project</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>';
+        }
       }
     }
-    function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
+
+    function logout() {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+    }
+
+    // Modal helpers
+    function openProjectSuccessModal(tenderNo) {
+      const tenderEl = document.getElementById('successTenderNo');
+      if (tenderEl) tenderEl.textContent = tenderNo || '—';
+      const modal = document.getElementById('addContractActionModal');
+      if (modal) modal.classList.add('active');
+    }
+
+    function closeSuccessModal() {
+      const modal = document.getElementById('addContractActionModal');
+      if (modal) modal.classList.remove('active');
+    }
+
+    function closeSuccessModalOnBackdrop(e) {
+      if (e.target.id === 'addContractActionModal') {
+        closeSuccessModal();
+      }
+    }
+
+    function navigateToAddContract() {
+      window.location.href = '/add-contract';
+    }
+
+    function navigateToDashboard() {
+      window.location.href = '/dashboard#projects';
+    }
   </script>
 </body>
 </html>

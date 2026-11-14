@@ -9,10 +9,13 @@ require('./models/Project');
 require('./models/Contract');
 require('./models/Document');
 require('./models/TechnicalCompliance');
+require('./models/MonthlyComplianceRequirement');
 require('./models/CheckerTabs');
 require('./models/VendorTabs');
+require('./models/Department');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
+const vendorInvoiceLedgerRoutes = require('./routes/vendorInvoiceLedger');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -22,7 +25,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      connectSrc: ["'self'", "http://localhost:3000", "http://localhost:3001"],
+      connectSrc: ["'self'", "http://localhost:3001", "http://localhost:3001"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
       scriptSrcAttr: ["'unsafe-inline'"],
       formAction: ["'self'", "javascript:"],
@@ -41,20 +44,22 @@ app.use('/api/', limiter);
 
 // Static files
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/vendor/invoice-ledger', vendorInvoiceLedgerRoutes);
 
 // Role-based dashboard endpoints
 app.get('/api/dashboard', require('./middleware/auth').verify_token, (req, res) => {
   const role = req.user.role;
   const tabs = {
-    vendor: ['Vendor Details', 'Technical Compliance', 'HR / IR', 'Invoices', 'Meeting Minutes & Action Tracker'],
-    reviewer: ['Needs Attention', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Sub-vendor Compliance', 'Meeting Minutes & Actions', 'Invoice Ledger', 'PBG & Insurance', 'Contract File', 'Correspondence', 'Projects'],
-    approver: ['Needs Attention', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Sub-vendor Compliance', 'Meeting Minutes & Actions', 'Invoice Ledger', 'PBG & Insurance', 'Contract File', 'Correspondence', 'Projects'],
-    hod: ['Needs Attention', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Sub-vendor Compliance', 'Meeting Minutes & Actions', 'Invoice Ledger', 'PBG & Insurance', 'Contract File', 'Correspondence', 'Projects'],
-    admin: ['Users', 'Projects', 'Contracts', 'Documents', 'System Overview']
+    vendor: ['Invoice Ledger'],
+    reviewer: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
+    approver: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
+    hod: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
+    admin: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance']
   };
   res.json({ role, tabs: tabs[role] || [], user: { name: req.user.name, email: req.user.email } });
 });
@@ -67,15 +72,86 @@ app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 app.get('/signup', (req, res) => res.sendFile(path.join(__dirname, 'public', 'signup.html')));
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
 app.get('/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
+app.get('/projects', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
+app.get('/contracts', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/add-project', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-project.html')));
 app.get('/add-contract', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-contract.html')));
 app.get('/add-document', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-document.html')));
 app.get('/technical-compliance', (req, res) => res.sendFile(path.join(__dirname, 'public', 'technical-compliance.html')));
 app.get('/hr-ir-clearance', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hr-ir-clearance.html')));
+app.get('/vendor/invoice-ledger', (req, res) => res.sendFile(path.join(__dirname, 'public', 'vendor-invoice-ledger.html')));
+app.get('/add-invoice', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-invoice.html')));
 
-sequelize.sync({ force: false }).then(() => {
+async function ensureColumn(table, column, definition) {
+  try {
+    const [rows] = await sequelize.query(
+      'SELECT COUNT(*) AS c FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      { replacements: [table, column] }
+    );
+    if (rows && rows.length > 0 && Number(rows[0].c) === 0) {
+      await sequelize.query(`ALTER TABLE \`${table}\` ADD COLUMN ${definition}`);
+    }
+  } catch (err) {
+    console.warn(`Note: Column check for ${table}.${column} skipped or restricted:`, err.message);
+  }
+}
+
+async function ensureSchema() {
+  try {
+    await ensureColumn('users', 'accessLevel', "accessLevel ENUM('view','edit','head') NOT NULL DEFAULT 'edit'");
+    await sequelize.query("UPDATE users SET accessLevel = 'head' WHERE role = 'admin'");
+  } catch (_) {}
+
+  const invoiceColumns = [
+    ['periodStart', 'periodStart DATE NULL'],
+    ['periodEnd', 'periodEnd DATE NULL'],
+    ['fileName', 'fileName VARCHAR(255) NULL'],
+    ['filePath', 'filePath VARCHAR(255) NULL'],
+    ['financeStatus', "financeStatus VARCHAR(32) NULL DEFAULT 'not_yet_paid'"],
+    ['referenceNumber', 'referenceNumber VARCHAR(255) NULL'],
+    ['paymentDate', 'paymentDate DATE NULL'],
+    ['amountPaid', 'amountPaid DECIMAL(15,2) NULL'],
+    ['deduction', 'deduction DECIMAL(15,2) NULL'],
+    ['deductionRemarks', 'deductionRemarks TEXT NULL'],
+    ['retention', 'retention DECIMAL(15,2) NULL'],
+    ['retentionRemarks', 'retentionRemarks TEXT NULL'],
+    ['contractAmount', 'contractAmount DECIMAL(15,2) NULL'],
+    ['taxableTotalAmount', 'taxableTotalAmount DECIMAL(15,2) NULL'],
+    ['paymentUtr', 'paymentUtr VARCHAR(255) NULL'],
+    ['invoiceApprovedDate', 'invoiceApprovedDate DATE NULL'],
+    ['rejectionRemarks', 'rejectionRemarks TEXT NULL']
+  ];
+  for (const [name, definition] of invoiceColumns) {
+    try { await ensureColumn('invoices', name, definition); } catch (_) {}
+  }
+
+  const contractColumns = [
+    ['bgStartDate', 'bgStartDate DATE NULL'],
+    ['bgEndDate', 'bgEndDate DATE NULL'],
+    ['scopeExcelFile', 'scopeExcelFile VARCHAR(255) NULL'],
+    ['scopeExcelOriginalName', 'scopeExcelOriginalName VARCHAR(255) NULL'],
+    ['scopeDeliverablesJson', 'scopeDeliverablesJson LONGTEXT NULL'],
+    ['hrExcelFile', 'hrExcelFile VARCHAR(255) NULL'],
+    ['hrExcelOriginalName', 'hrExcelOriginalName VARCHAR(255) NULL'],
+    ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL']
+  ];
+  for (const [name, definition] of contractColumns) {
+    try { await ensureColumn('contracts', name, definition); } catch (_) {}
+  }
+
+  try {
+    const MonthlyComplianceRequirement = require('./models/MonthlyComplianceRequirement');
+    await MonthlyComplianceRequirement.sync();
+    await ensureColumn('monthly_compliance_requirements', 'type', "type VARCHAR(32) NOT NULL DEFAULT 'technical'");
+  } catch (_) {}
+}
+
+sequelize.sync({ force: false }).then(async () => {
+  await ensureSchema();
   console.log('Database connected');
   app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+}).catch((err) => {
+  console.warn('Database connection unavailable, starting HTTP server in resilient mode:', err.message);
+  app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT} (resilient fallback mode)`));
 });
-

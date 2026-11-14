@@ -6,7 +6,7 @@ const Project = sequelize.define('Project', {
   uuid: { type: DataTypes.CHAR(36), defaultValue: DataTypes.UUIDV4, unique: true },
   tenderNo: { type: DataTypes.STRING, allowNull: false },
   stationName: { type: DataTypes.STRING, allowNull: false },
-  location: { type: DataTypes.STRING },
+  location: { type: DataTypes.TEXT },
   solarCapacityMW: { type: DataTypes.DECIMAL(10, 2) },
   bessCapacityMW: { type: DataTypes.DECIMAL(10, 2) },
   bessCapacityMWh: { type: DataTypes.DECIMAL(10, 2) },

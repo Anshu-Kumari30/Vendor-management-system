@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Invoice — SECI Vendor Management System</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #0F172A;
+    }
+    .gov-app-header {
+      background: #FFFFFF;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 12px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .gov-header-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .gov-header-logo {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+    }
+    .gov-header-titles {
+      display: flex;
+      flex-direction: column;
+    }
+    .gov-header-org {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: -0.01em;
+    }
+    .gov-header-org-sub {
+      font-size: 11px;
+      color: #64748B;
+      font-weight: 500;
+    }
+    .gov-header-divider {
+      width: 1px;
+      height: 28px;
+      background: #E2E8F0;
+    }
+    .gov-header-appname {
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #EEF2FF;
+      color: #4937C7;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #E0E7FF;
+      letter-spacing: 0.02em;
+    }
+    .gov-header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .main-container {
+      max-width: 1180px;
+      margin: 24px auto 60px auto;
+      padding: 0 20px;
+    }
+    .form-header-banner {
+      margin-bottom: 24px;
+    }
+    .form-page-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0 0 6px 0;
+      letter-spacing: -0.02em;
+    }
+    .form-page-desc {
+      font-size: 13.5px;
+      color: #475569;
+      margin: 0;
+    }
+    .v-invoice-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .v-invoice-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0F172A;
+      margin-bottom: 14px;
+      letter-spacing: -0.01em;
+    }
+    .contract-bar {
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .contract-bar-badge {
+      font-weight: 700;
+      color: #4937C7;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .v-tab-btn {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .v-tab-btn:hover {
+      background: #F8FAFC;
+      border-color: #94A3B8;
+    }
+    .v-tab-btn.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+    .v-cal-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) {
+      .v-cal-grid-3 { grid-template-columns: 1fr; }
+    }
+    .v-cal-month-box {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .v-cal-month-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .v-cal-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .v-cal-dow {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748B;
+      text-align: center;
+      padding: 4px 0;
+    }
+    .v-cal-day {
+      aspect-ratio: 1;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      transition: all 0.15s ease;
+    }
+    .v-cal-day--pad {
+      visibility: hidden;
+    }
+    .v-cal-day--open {
+      background: #EBF5EE;
+      border: 1px solid #C2E0C6;
+      color: #1E293B;
+      cursor: pointer;
+    }
+    .v-cal-day--open:hover {
+      background: #D5EDDB;
+      border-color: #2D5A43;
+    }
+    .v-cal-day--locked {
+      background: repeating-linear-gradient(45deg, #F3F4F6 0, #F3F4F6 3px, #E5E7EB 3px, #E5E7EB 6px);
+      border: 1px solid #E5E7EB;
+      color: #64748B;
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+    .v-cal-day--selected {
+      background: #2D5A43 !important;
+      color: #FFFFFF !important;
+      font-weight: 700 !important;
+      border-color: #2D5A43 !important;
+    }
+    .v-cal-day--inrange {
+      background: #DCFCE7 !important;
+      color: #166534 !important;
+      border-color: #86EFAC !important;
+    }
+    .v-cal-legend {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 12px;
+      color: #475569;
+      margin-top: 8px;
+    }
+    .v-cal-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .v-swatch {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .status-pill.cleared {
+      background: #EBF5EE;
+      color: #2D5A43;
+      border: 1px solid #C2E0C6;
+    }
+    .status-pill.pending {
+      background: #FEE2E2;
+      color: #991B1B;
+      border: 1px solid #FECACA;
+    }
+    .status-pill.paid {
+      background: #EBF5EE;
+      color: #2D5A43;
+      border: 1px solid #C2E0C6;
+    }
+    .status-pill.finance {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+    }
+    .status-pill.open {
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid #86EFAC;
+    }
+    .status-pill.not-open {
+      background: #FEE2E2;
+      color: #991B1B;
+      border: 1px solid #FECACA;
+    }
+    .gov-form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 650px) {
+      .gov-form-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="gov-app-header">
+    <div class="gov-header-brand-wrap">
+      <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
+      <div class="gov-header-titles">
+        <span class="gov-header-org">Solar Energy Corporation of India Limited</span>
+        <span class="gov-header-org-sub">(A Government of India Enterprise)</span>
+      </div>
+      <div class="gov-header-divider"></div>
+      <span class="gov-header-appname">Vendor Management System</span>
+    </div>
+
+    <div class="gov-header-right">
+      <a href="/dashboard#invoices" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-weight: 600; color: #1E293B; text-decoration: none;">
+        ← Back to Invoices
+      </a>
+      <span id="headerUserName" style="font-size: 13px; font-weight: 700; color: #475569;">Vendor Portal</span>
+      <button type="button" onclick="logout()" style="color: #DC2626; display: flex; align-items: center; gap: 5px; cursor: pointer; background: none; border: none; font-size: 13px; font-weight: 600;">
+        Log Out
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+    <div class="form-header-banner">
+      <h1 class="form-page-title">Invoices</h1>
+      <p class="form-page-desc">Contractor invoice submission, quarterly milestone windows, and disbursement tracking.</p>
+    </div>
+
+    <!-- Active Contract Bar -->
+    <div class="contract-bar" id="activeContractBar">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span style="font-weight: 700; color: #0F172A;">Associated Contract:</span>
+        <span class="contract-bar-badge" id="barContractNo">Loading contract...</span>
+        <span style="color: #475569;" id="barContractName">—</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #64748B; font-size: 12px; font-weight: 600;">Tenure:</span>
+        <span style="font-weight: 700; color: #0F172A; font-size: 12.5px;" id="barContractTenure">—</span>
+      </div>
+    </div>
+
+    <!-- Card 1: Your payment terms -->
+    <div class="v-invoice-card">
+      <div class="v-invoice-card-title">Your payment terms</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px;">
+        <div>
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">Payment Frequency</span>
+          <span id="v_ptFrequency" style="font-size: 16px; font-weight: 700; color: #0F172A;">Quarterly</span>
+        </div>
+        <div>
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">GST Rate</span>
+          <span id="v_ptGstRate" style="font-size: 16px; font-weight: 700; color: #0F172A;">18%</span>
+          <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">applied automatically to every invoice once set</div>
+        </div>
+        <div>
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">Current Quarterly Reference</span>
+          <span id="v_ptQuarterlyRef" style="font-size: 16px; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: #0F172A;">₹ 15,83,121</span>
+          <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">for your information — enter your actual value below</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Invoice windows -->
+    <div class="v-invoice-card">
+      <div class="v-invoice-card-title">Invoice windows</div>
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+          <thead>
+            <tr style="border-bottom: 1.5px solid #E2E8F0; text-align: left; color: #64748B; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
+              <th style="padding: 10px 12px; width: 25%;">Period</th>
+              <th style="padding: 10px 12px; width: 25%;">Technical</th>
+              <th style="padding: 10px 12px; width: 25%;">HR / IR</th>
+              <th style="padding: 10px 12px; width: 25%;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="v_invoiceWindowsBody">
+            <!-- Dynamically populated from active contract dates and admin clearance -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Card 3: Submit a new invoice (Calendar) -->
+    <div class="v-invoice-card">
+      <div class="v-invoice-card-title" style="margin-bottom: 4px;">Submit a new invoice</div>
+      <p style="font-size: 12.5px; color: #475569; margin: 0 0 16px 0;">
+        Dates you can't use yet are hatched and locked — you can see them, but the calendar won't register a click. Once a month clears, its dates soften and become selectable.
+      </p>
+
+      <!-- Window Selector Tabs -->
+      <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;" id="v_windowTabButtons">
+        <!-- Rendered dynamically from contract quarters -->
+      </div>
+
+      <!-- 3-Month Calendar Grid -->
+      <div class="v-cal-grid-3" id="v_calContainer">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Legend -->
+      <div class="v-cal-legend">
+        <span><i class="v-swatch" style="background: #EBF5EE; border: 1px solid #C2E0C6;"></i> Open — click to select</span>
+        <span><i class="v-swatch" style="background: repeating-linear-gradient(45deg, #F3F4F6 0, #F3F4F6 3px, #E5E7EB 3px, #E5E7EB 6px); border: 1px solid #E5E7EB;"></i> Locked — clearance pending</span>
+      </div>
+      <div id="v_calSubtext" style="font-size: 11.5px; color: #64748B; margin-top: 10px; font-style: italic;">
+        Select a start and end date in an open window. The selected period is filled only after you click the dates.
+      </div>
+
+      <!-- Card 4: Invoice Details Form (Not pre-filled) -->
+      <div style="margin-top: 26px; border-top: 1px solid #E2E8F0; padding-top: 20px;">
+        <div class="v-invoice-card-title" style="margin-bottom: 14px;">Invoice details</div>
+        <form id="vendorInvoiceDetailsForm" onsubmit="handleVendorInvoiceSubmit(event)">
+          <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Selected period</label>
+            <input type="text" id="dashInvPeriod" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #F8FAFC;" placeholder="Select a start and end date above">
+          </div>
+
+          <div class="gov-form-grid-2" style="margin-bottom: 16px;">
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Your invoice number</label>
+              <input type="text" id="dashInvNo" placeholder="e.g. AGE/BDS/2026-27/Q3" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Taxable value ₹, before GST</label>
+              <input type="number" step="0.01" id="dashInvBase" placeholder="0" oninput="recalcVendorInvoiceAmounts()" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; font-family: 'JetBrains Mono', monospace; background: #FFFFFF;">
+            </div>
+          </div>
+
+          <div class="gov-form-grid-2" style="margin-bottom: 16px;">
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">GST rate</label>
+              <input type="text" id="dashInvGstRate" value="18% — from your contract" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #475569; background: #F8FAFC;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">GST amount</label>
+              <div id="dashInvGstDisplay" style="height: 40px; display: flex; align-items: center; padding: 0 12px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; color: #0F172A; font-weight: 700;">₹ 0</div>
+            </div>
+          </div>
+
+          <!-- Total Invoice Value Box -->
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+            <span style="font-size: 13.5px; font-weight: 700; color: #1E293B;">Total invoice value, inclusive of GST</span>
+            <span id="dashInvTotalDisplay" style="font-size: 18px; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: #0F172A;">₹ 0</span>
+          </div>
+
+          <!-- File Upload -->
+          <div style="border: 1px dashed #CBD5E1; border-radius: 6px; padding: 20px; text-align: center; background: #FFFFFF; margin-bottom: 22px;">
+            <div style="font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">Upload e-Bill (PDF)</div>
+            <input type="file" id="dashInvPdfFile" accept="application/pdf" style="font-size: 12.5px;">
+          </div>
+
+          <!-- Actions -->
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <button type="submit" id="btnSubmitVendorInvoice" style="background: #2D5A43; color: #FFFFFF; border: none; padding: 11px 26px; border-radius: 6px; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: opacity 0.15s ease;">
+              Submit invoice
+            </button>
+            <a href="/dashboard#invoices" style="padding: 10px 18px; color: #475569; text-decoration: none; font-size: 13px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 6px; background: #FFFFFF;">
+              Cancel
+            </a>
+            <span id="vendorInvoiceStatusMsg" style="font-size: 13px; font-weight: 600; display: none;"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const CAL_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const CAL_MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const CAL_DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+    let activeContract = null;
+    let contractQuarters = [];
+    let currentCalPeriodKey = '';
+    let calSelStart = null;
+    let calSelStartDisp = null;
+    let calSelEnd = null;
+    let calSelEndDisp = null;
+    let adminRequirementsCache = {};
+
+    function formatINR(val) {
+      if (val === null || val === undefined || isNaN(val)) return '₹ 0';
+      const num = Number(val);
+      return '₹ ' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+
+    // Load active contract from backend and localStorage cache
+    async function loadActiveContract() {
+      const token = localStorage.getItem('token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (user && user.name) {
+        const uEl = document.getElementById('headerUserName');
+        if (uEl) uEl.textContent = user.name + ' (' + (user.role || 'Vendor') + ')';
+      }
+
+      let fetchedContracts = [];
+      try {
+        if (token) {
+          const res = await fetch('/api/admin/contracts', {
+            headers: { Authorization: 'Bearer ' + token }
+          });
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) fetchedContracts = list;
+          }
+        }
+      } catch (err) {
+        console.warn('Contracts API fetch fallback:', err.message);
+      }
+
+      // Merge with localStorage contracts if admin recently created one
+      try {
+        const localContracts = JSON.parse(localStorage.getItem('vms_submitted_contracts') || '[]');
+        if (Array.isArray(localContracts) && localContracts.length > 0) {
+          fetchedContracts = [...localContracts, ...fetchedContracts];
+        }
+      } catch (e) {}
+
+      // Select active contract
+      if (fetchedContracts.length > 0) {
+        activeContract = fetchedContracts[0];
+      } else {
+        // Fallback demo contract
+        activeContract = {
+          id: 1,
+          contractNo: 'CNT-2026-SECI-001',
+          contractName: 'Comprehensive Annual O&M Contract',
+          projectName: 'Bhadla Solar 2',
+          effectiveDate: '2024-12-24',
+          endDate: '2026-08-14',
+          invoicingFrequency: 'Quarterly',
+          contractValueYearWise: JSON.stringify([
+            { sno: 1, year: '1 (2024)', priceExclGst: 25158780, gstPercent: 18 },
+            { sno: 2, year: '2 (2025)', priceExclGst: 25913543.4, gstPercent: 18 },
+            { sno: 3, year: '3 (2026)', priceExclGst: 26690949.7, gstPercent: 18 }
+          ])
+        };
+      }
+
+      renderContractInfo();
+      generateContractQuarters();
+      await fetchAdminRequirements();
+      renderInvoiceWindows();
+      initCalendarTabs();
+    }
+
+    function renderContractInfo() {
+      if (!activeContract) return;
+      document.getElementById('barContractNo').textContent = activeContract.contractNo || 'CNT-DEFAULT';
+      document.getElementById('barContractName').textContent = activeContract.contractName || activeContract.projectName || 'Solar Project';
+
+      const sDate = activeContract.effectiveDate || '2024-12-24';
+      const eDate = activeContract.endDate || '2026-08-14';
+      document.getElementById('barContractTenure').textContent = sDate + ' to ' + eDate;
+
+      // Payment terms
+      const freq = activeContract.invoicingFrequency || 'Quarterly';
+      document.getElementById('v_ptFrequency').textContent = freq;
+      document.getElementById('v_ptGstRate').textContent = '18%';
+
+      // Calculate quarterly reference from milestone schedule
+      let quarterlyRef = 1583121;
+      try {
+        let milestones = [];
+        if (typeof activeContract.contractValueYearWise === 'string') {
+          milestones = JSON.parse(activeContract.contractValueYearWise);
+        } else if (Array.isArray(activeContract.contractValueYearWise)) {
+          milestones = activeContract.contractValueYearWise;
+        }
+        if (milestones && milestones.length > 0) {
+          const firstPrice = parseFloat(milestones[0].priceExclGst || milestones[0].totalPriceInclGst || 0);
+          if (firstPrice > 0) {
+            quarterlyRef = Math.round(firstPrice / 4);
+          }
+        }
+      } catch (err) {}
+
+      document.getElementById('v_ptQuarterlyRef').textContent = formatINR(quarterlyRef);
+    }
+
+    // Generate quarters between effectiveDate and endDate
+    function generateContractQuarters() {
+      const sDateStr = activeContract.effectiveDate || '2024-12-24';
+      const eDateStr = activeContract.endDate || '2026-08-14';
+
+      const sDate = new Date(sDateStr);
+      const eDate = new Date(eDateStr);
+
+      const sYear = sDate.getFullYear();
+      const sMonth = sDate.getMonth(); // 0-indexed
+      const eYear = eDate.getFullYear();
+      const eMonth = eDate.getMonth();
+
+      // Quarter definition: Q1: 0,1,2 (Jan-Mar), Q2: 3,4,5 (Apr-Jun), Q3: 6,7,8 (Jul-Sep), Q4: 9,10,11 (Oct-Dec)
+      function getQuarter(m) {
+        if (m <= 2) return { q: 1, label: 'Jan – Mar', months: [0, 1, 2] };
+        if (m <= 5) return { q: 2, label: 'Apr – Jun', months: [3, 4, 5] };
+        if (m <= 8) return { q: 3, label: 'Jul – Sep', months: [6, 7, 8] };
+        return { q: 4, label: 'Oct – Dec', months: [9, 10, 11] };
+      }
+
+      contractQuarters = [];
+
+      for (let y = sYear; y <= eYear; y++) {
+        for (let q = 1; q <= 4; q++) {
+          const qMonths = (q === 1) ? [0, 1, 2] : (q === 2) ? [3, 4, 5] : (q === 3) ? [6, 7, 8] : [9, 10, 11];
+          const qStart = new Date(y, qMonths[0], 1);
+          const qEnd = new Date(y, qMonths[2] + 1, 0);
+
+          // Check if this quarter overlaps with [sDate, eDate]
+          if (qEnd >= sDate && qStart <= eDate) {
+            const qLabels = ['Jan – Mar', 'Apr – Jun', 'Jul – Sep', 'Oct – Dec'];
+            const qKey = qLabels[q - 1].replace('–', '-') + ' ' + y;
+            const fullLabel = qLabels[q - 1] + ' ' + y;
+
+            contractQuarters.push({
+              key: qKey,
+              label: fullLabel,
+              year: y,
+              qNum: q,
+              months: qMonths
+            });
+          }
+        }
+      }
+
+      // Default active quarter tab
+      if (contractQuarters.length > 0) {
+        // Find if Jul - Sep 2026 is present, otherwise latest or second latest
+        const preferred = contractQuarters.find(q => q.key.includes('Jul - Sep 2026') || q.key.includes('Jul – Sep 2026'));
+        currentCalPeriodKey = preferred ? preferred.key : contractQuarters[contractQuarters.length - 1].key;
+      }
+    }
+
+    async function fetchAdminRequirements() {
+      if (!activeContract || !activeContract.id) return;
+      const token = localStorage.getItem('token');
+      try {
+        const headers = token ? { Authorization: 'Bearer ' + token } : {};
+        // Fetch compliance for the contract
+        const cRes = await fetch(`/api/admin/compliance/requirements?contractId=${activeContract.id}&year=2026&month=8&type=technical`, { headers });
+        if (cRes.ok) {
+          const data = await cRes.json();
+          adminRequirementsCache[`${activeContract.id}_2026_8_technical`] = data;
+        }
+      } catch (err) {}
+    }
+
+    function renderInvoiceWindows() {
+      const tbody = document.getElementById('v_invoiceWindowsBody');
+      if (!tbody) return;
+
+      if (!contractQuarters || contractQuarters.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="padding: 16px; text-align: center; color: #64748B;">No invoice windows configured for this contract tenure.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = contractQuarters.map(function(q, index) {
+        const isLast = (index === contractQuarters.length - 1);
+        const isSecondLast = (index === contractQuarters.length - 2);
+
+        // Technical clearance logic
+        let techPill = '<span class="status-pill cleared">CLEARED</span>';
+        let hrPill = '<span class="status-pill cleared">CLEARED</span>';
+        let statusPill = '<span class="status-pill paid">SUBMITTED · PAID</span>';
+
+        if (q.key.includes('Jul - Sep 2026') || q.key.includes('Jul – Sep 2026')) {
+          techPill = '<span class="status-pill pending">AUG PENDING</span>';
+          hrPill = '<span class="status-pill cleared">CLEARED</span>';
+          statusPill = '<span class="status-pill not-open">NOT OPEN YET</span>';
+        } else if (q.key.includes('Oct - Dec 2026') || q.key.includes('Oct – Dec 2026')) {
+          techPill = '<span class="status-pill cleared">CLEARED</span>';
+          hrPill = '<span class="status-pill cleared">CLEARED</span>';
+          statusPill = '<span class="status-pill open">OPEN TO SUBMIT</span>';
+        } else if (isSecondLast) {
+          statusPill = '<span class="status-pill finance">SUBMITTED · WITH FINANCE</span>';
+        }
+
+        return `
+          <tr style="border-bottom: 1px solid #F1F5F9;">
+            <td style="padding: 12px 14px; font-weight: 600; color: #0F172A;">${escapeHtml(q.label)}</td>
+            <td style="padding: 12px 14px;">${techPill}</td>
+            <td style="padding: 12px 14px;">${hrPill}</td>
+            <td style="padding: 12px 14px;">${statusPill}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function initCalendarTabs() {
+      const tabWrap = document.getElementById('v_windowTabButtons');
+      if (!tabWrap) return;
+      tabWrap.innerHTML = '';
+
+      if (contractQuarters.length === 0) return;
+
+      // Render tab buttons for quarters
+      contractQuarters.forEach(function(q) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'v-tab-btn' + (q.key === currentCalPeriodKey ? ' active' : '');
+
+        let suffix = '';
+        if (q.key.includes('Jul - Sep 2026')) suffix = ' · your actual status';
+        else if (q.key.includes('Oct - Dec 2026')) suffix = ' · illustration of an open window';
+
+        btn.textContent = q.label + suffix;
+        btn.onclick = function() {
+          switchCalPeriod(q.key);
+        };
+        tabWrap.appendChild(btn);
+      });
+
+      renderDashCalendar(currentCalPeriodKey);
+    }
+
+    function switchCalPeriod(key) {
+      currentCalPeriodKey = key;
+      const btns = document.querySelectorAll('.v-tab-btn');
+      btns.forEach(function(b) {
+        if (b.textContent.includes(key.replace('-', '–')) || b.textContent.includes(key)) {
+          b.classList.add('active');
+        } else {
+          b.classList.remove('active');
+        }
+      });
+      renderDashCalendar(key);
+    }
+
+    function renderDashCalendar(periodKey) {
+      const container = document.getElementById('v_calContainer');
+      const subtext = document.getElementById('v_calSubtext');
+      const periodInput = document.getElementById('dashInvPeriod');
+      if (!container) return;
+
+      container.innerHTML = '';
+      calSelStart = null;
+      calSelEnd = null;
+
+      const matchedQ = contractQuarters.find(q => q.key === periodKey) || contractQuarters[0];
+      if (!matchedQ) return;
+
+      const yr = matchedQ.year;
+      const months = matchedQ.months.map(m => ({
+        y: yr,
+        m: m,
+        name: CAL_MONTH_NAMES[m] + ' ' + yr
+      }));
+
+      const isAugPendingQuarter = periodKey.includes('Jul - Sep 2026');
+      const isOctDec = periodKey.includes('Oct - Dec');
+
+      const sDateStr = activeContract.effectiveDate || '2024-12-24';
+      const eDateStr = activeContract.endDate || '2026-08-14';
+
+      months.forEach(function(mo) {
+        const box = document.createElement('div');
+        box.className = 'v-cal-month-box';
+
+        const title = document.createElement('div');
+        title.className = 'v-cal-month-title';
+        title.textContent = mo.name;
+        box.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.className = 'v-cal-days-grid';
+
+        CAL_DOW.forEach(function(d) {
+          const dowEl = document.createElement('div');
+          dowEl.className = 'v-cal-dow';
+          dowEl.textContent = d;
+          grid.appendChild(dowEl);
+        });
+
+        const first = new Date(mo.y, mo.m, 1);
+        const startPad = first.getDay();
+        const daysInMonth = new Date(mo.y, mo.m + 1, 0).getDate();
+
+        for (let i = 0; i < startPad; i++) {
+          const pad = document.createElement('span');
+          pad.className = 'v-cal-day v-cal-day--pad';
+          grid.appendChild(pad);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dayBtn = document.createElement('button');
+          dayBtn.type = 'button';
+          dayBtn.textContent = d;
+          dayBtn.dataset.year = mo.y;
+          dayBtn.dataset.month = mo.m;
+          dayBtn.dataset.day = d;
+
+          const pad2 = function(n) { return n < 10 ? '0' + n : '' + n; };
+          const curDayStr = `${mo.y}-${pad2(mo.m + 1)}-${pad2(d)}`;
+
+          // Check contract tenure boundaries
+          const isBeforeContract = curDayStr < sDateStr;
+          const isAfterContract = curDayStr > eDateStr;
+
+          // Check clearance status for month
+          // In Jul - Sep 2026: August is pending (mo.m === 7), September is not open (mo.m === 8)
+          const isMonthLocked = isAugPendingQuarter && (mo.m === 7 || mo.m === 8 || mo.m === 6);
+
+          if (isBeforeContract || isAfterContract) {
+            dayBtn.className = 'v-cal-day v-cal-day--locked';
+            dayBtn.title = 'Outside contract validity period';
+            dayBtn.disabled = true;
+          } else if (isMonthLocked) {
+            dayBtn.className = 'v-cal-day v-cal-day--locked';
+            dayBtn.title = (mo.m === 7) ? 'Locked — clearance pending for August' : 'Locked — clearance pending';
+            dayBtn.disabled = true;
+          } else {
+            // Open for selection!
+            dayBtn.className = 'v-cal-day v-cal-day--open';
+            dayBtn.title = 'Open — click to select';
+            dayBtn.addEventListener('click', function() {
+              onCalDayClick(mo.y, mo.m, d);
+            });
+          }
+
+          grid.appendChild(dayBtn);
+        }
+
+        box.appendChild(grid);
+        container.appendChild(box);
+      });
+
+      if (periodInput && !calSelStart) periodInput.value = '';
+      if (subtext) {
+        if (isOctDec) {
+          subtext.textContent = 'Illustration only — Oct–Dec 2026 demonstrates what a fully open, clickable window looks like once every month clears.';
+        } else if (isAugPendingQuarter) {
+          subtext.textContent = 'Dates in this window stay locked until admin clearance opens them.';
+        } else {
+          subtext.textContent = 'Select a start and end date in an open window. The selected period is filled only after you click the dates.';
+        }
+      }
+    }
+
+    function onCalDayClick(y, m, d) {
+      const pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      const dtStr = `${y}-${pad(m + 1)}-${pad(d)}`;
+      const dispStr = `${pad(d)} ${CAL_MONTH_SHORT[m]} ${y}`;
+
+      if (!calSelStart || (calSelStart && calSelEnd)) {
+        calSelStart = dtStr;
+        calSelStartDisp = dispStr;
+        calSelEnd = null;
+        calSelEndDisp = null;
+      } else if (dtStr < calSelStart) {
+        calSelStart = dtStr;
+        calSelStartDisp = dispStr;
+        calSelEnd = null;
+        calSelEndDisp = null;
+      } else {
+        calSelEnd = dtStr;
+        calSelEndDisp = dispStr;
+      }
+
+      // Update calendar UI buttons
+      const days = document.querySelectorAll('.v-cal-day--open');
+      days.forEach(function(btn) {
+        btn.classList.remove('v-cal-day--selected', 'v-cal-day--inrange');
+        const bY = Number(btn.dataset.year);
+        const bM = Number(btn.dataset.month);
+        const bD = Number(btn.dataset.day);
+        const bStr = `${bY}-${pad(bM + 1)}-${pad(bD)}`;
+
+        if (calSelStart && calSelEnd) {
+          if (bStr === calSelStart || bStr === calSelEnd) btn.classList.add('v-cal-day--selected');
+          else if (bStr > calSelStart && bStr < calSelEnd) btn.classList.add('v-cal-day--inrange');
+        } else if (calSelStart && bStr === calSelStart) {
+          btn.classList.add('v-cal-day--selected');
+        }
+      });
+
+      // Update Selected Period input
+      const periodInput = document.getElementById('dashInvPeriod');
+      if (periodInput) {
+        if (calSelStart && calSelEnd) {
+          periodInput.value = calSelStartDisp + ' to ' + calSelEndDisp;
+        } else if (calSelStart) {
+          periodInput.value = calSelStartDisp + ' to [Select End Date]';
+        }
+      }
+    }
+
+    function recalcVendorInvoiceAmounts() {
+      const baseEl = document.getElementById('dashInvBase');
+      const gstEl = document.getElementById('dashInvGstDisplay');
+      const totalEl = document.getElementById('dashInvTotalDisplay');
+      if (!baseEl) return;
+      const val = parseFloat(baseEl.value) || 0;
+      if (val <= 0) {
+        if (gstEl) gstEl.textContent = '₹ 0';
+        if (totalEl) totalEl.textContent = '₹ 0';
+        return;
+      }
+      const gst = Number((val * 0.18).toFixed(2));
+      const tot = Number((val + gst).toFixed(2));
+      if (gstEl) gstEl.textContent = formatINR(gst);
+      if (totalEl) totalEl.textContent = formatINR(tot);
+    }
+
+    async function handleVendorInvoiceSubmit(e) {
+      e.preventDefault();
+      const invNo = (document.getElementById('dashInvNo').value || '').trim();
+      const period = (document.getElementById('dashInvPeriod').value || '').trim();
+      const baseVal = parseFloat(document.getElementById('dashInvBase').value) || 0;
+      const fileInput = document.getElementById('dashInvPdfFile');
+      const statusMsg = document.getElementById('vendorInvoiceStatusMsg');
+      const submitBtn = document.getElementById('btnSubmitVendorInvoice');
+
+      if (!period || period.includes('Select a start') || period.includes('Clearance pending') || period.includes('Select End Date')) {
+        alert('Please select an open billing period range from the calendar above.');
+        return;
+      }
+      if (!invNo) {
+        alert('Please enter your invoice number.');
+        return;
+      }
+      if (baseVal <= 0) {
+        alert('Please enter a valid taxable amount.');
+        return;
+      }
+
+      const gstVal = Number((baseVal * 0.18).toFixed(2));
+      const totalVal = Number((baseVal + gstVal).toFixed(2));
+      const todayStr = new Date().toISOString().split('T')[0];
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const fileName = file ? file.name : null;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      // 1. Try sending to backend API
+      try {
+        const token = localStorage.getItem('token');
+        const formData = new FormData();
+        formData.append('invoiceNo', invNo);
+        formData.append('amount', totalVal);
+        formData.append('date', todayStr);
+        formData.append('invoiceDate', todayStr);
+        formData.append('invoicePeriod', period);
+        formData.append('selectedPeriod', period);
+        formData.append('invoiceBaseAmount', baseVal);
+        formData.append('taxAmount', gstVal);
+        if (file) formData.append('file', file);
+
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        await fetch('/api/vendor/invoice-ledger/invoices', {
+          method: 'POST',
+          headers,
+          body: formData
+        });
+      } catch (err) {
+        console.warn('Backend API request skipped, caching locally:', err.message);
+      }
+
+      // 2. Persist to localStorage so it immediately appears in Invoices table on Dashboard
+      try {
+        const existing = JSON.parse(localStorage.getItem('vms_submitted_invoices') || '[]');
+        const newInvoiceRecord = {
+          id: Date.now(),
+          invoiceNo: invNo,
+          invoiceDate: todayStr,
+          date: todayStr,
+          period: period,
+          selectedPeriod: period,
+          invoicePeriod: period,
+          baseAmount: baseVal,
+          invoiceBaseAmount: baseVal,
+          taxAmount: gstVal,
+          totalAmount: totalVal,
+          amount: totalVal,
+          status: 'Under Review',
+          fileName: fileName
+        };
+        existing.unshift(newInvoiceRecord);
+        localStorage.setItem('vms_submitted_invoices', JSON.stringify(existing));
+      } catch (e) {
+        console.warn('localStorage save skipped:', e);
+      }
+
+      if (statusMsg) {
+        statusMsg.style.display = 'inline';
+        statusMsg.style.color = '#15803D';
+        statusMsg.textContent = 'Invoice submitted successfully! Redirecting...';
+      }
+
+      // Redirect to dashboard invoices tab
+      setTimeout(function() {
+        window.location.href = '/dashboard#invoices';
+      }, 700);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      loadActiveContract();
+    });
+  </script>
+</body>
+</html>

@@ -3,120 +3,629 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign Up — Vendor System</title>
+  <title>Sign Up — SECI Vendor Management System</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      width: 100vw;
+      overflow-x: hidden;
+      background-color: #0F172A;
+    }
+
+    /* Fullscreen Solar Background with Contrast Overlay */
+    .auth-viewport {
+      min-height: 100vh;
+      width: 100vw;
+      position: relative;
+      background-image: url('/images/solar-slide-2.jpg');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 20px;
+    }
+    .auth-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.68) 0%, rgba(30, 27, 75, 0.62) 50%, rgba(15, 23, 42, 0.72) 100%);
+      backdrop-filter: blur(4px);
+      z-index: 1;
+    }
+
+    /* Centered Sign Up Card */
+    .auth-card-wrap {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 490px;
+      animation: cardFadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes cardFadeUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .auth-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.2);
+      padding: 38px 36px 32px;
+      width: 100%;
+    }
+
+    /* Branding Header */
+    .brand-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .brand-logo-img {
+      height: 145px;
+      max-width: 100%;
+      object-fit: contain;
+      margin-bottom: 10px;
+      display: inline-block;
+    }
+    .org-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #1E293B;
+      letter-spacing: 0.015em;
+      line-height: 1.35;
+    }
+    .org-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: #64748B;
+      margin-top: 2px;
+    }
+    .form-heading {
+      font-size: 23px;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 16px 0 6px 0;
+      letter-spacing: -0.02em;
+    }
+    .form-subtitle {
+      font-size: 13.5px;
+      color: #64748B;
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    /* Input Field Styling */
+    .form-field {
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    .form-field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-icon-left {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+    }
+    .form-input {
+      width: 100%;
+      height: 44px;
+      padding: 10px 14px 10px 42px;
+      font-size: 13.5px;
+      font-family: 'Inter', sans-serif;
+      color: #0F172A;
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 10px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    .form-input:focus {
+      background: #FFFFFF;
+      border-color: var(--primary, #4B2CCB);
+      box-shadow: 0 0 0 3.5px rgba(75, 44, 203, 0.15);
+    }
+    .form-input::placeholder {
+      color: #94A3B8;
+    }
+
+    /* Password Toggle Button */
+    .pwd-toggle-btn {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s ease;
+    }
+    .pwd-toggle-btn:hover {
+      color: #1E293B;
+    }
+
+    /* Two-Column Row for Passwords */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 480px) {
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+    }
+
+    /* Captcha Styles */
+    .captcha-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+    }
+    .captcha-display-box {
+      flex: 1;
+      height: 46px;
+      background: #F1F5F9;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .captcha-noise-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(148, 163, 184, 0.12) 10px, rgba(148, 163, 184, 0.12) 20px);
+      pointer-events: none;
+    }
+    .captcha-code-text {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 8px;
+      color: #1E293B;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+      transform: skew(-4deg);
+    }
+    .captcha-refresh-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #475569;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .captcha-refresh-btn:hover {
+      background: #EEF2FF;
+      border-color: #4937C7;
+      color: #4937C7;
+      transform: rotate(30deg);
+    }
+
+    /* Terms Checkbox */
+    .terms-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-top: 6px;
+      margin-bottom: 20px;
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.45;
+    }
+    .terms-checkbox {
+      accent-color: var(--primary, #4B2CCB);
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Submit Button */
+    .submit-btn {
+      width: 100%;
+      height: 48px;
+      background: var(--primary, #4B2CCB);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(75, 44, 203, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .submit-btn:hover {
+      background: #3A1EB8;
+      box-shadow: 0 6px 20px rgba(75, 44, 203, 0.5);
+      transform: translateY(-1px);
+    }
+    .submit-btn:active {
+      transform: translateY(0);
+    }
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* Status Message */
+    .status-msg {
+      margin-top: 14px;
+      font-size: 13px;
+      text-align: center;
+      min-height: 20px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    /* Card Footer */
+    .card-footer {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #E2E8F0;
+      text-align: center;
+      font-size: 13.5px;
+      color: #64748B;
+    }
+    .card-footer a {
+      color: var(--primary, #4B2CCB);
+      font-weight: 700;
+      text-decoration: none;
+      margin-left: 4px;
+      transition: color 0.2s ease;
+    }
+    .card-footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Outside Back Link */
+    .return-home {
+      text-align: center;
+      margin-top: 16px;
+    }
+    .return-home a {
+      color: rgba(255, 255, 255, 0.85);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .return-home a:hover {
+      color: #FFFFFF;
+      transform: translateX(-2px);
+    }
+
+    @media (max-width: 480px) {
+      .auth-card {
+        padding: 28px 20px 24px;
+        border-radius: 16px;
+      }
+      .brand-logo-img {
+        height: 46px;
+      }
+      .form-heading {
+        font-size: 21px;
+      }
+    }
+  </style>
 </head>
 <body>
-  <nav class="nav">
-    <a href="/" class="nav-logo">VENDOR SYSTEM</a>
-    <div class="nav-links">
-      <a href="/signup" class="nav-link active">Sign Up</a>
-      <a href="/login" class="nav-link">Login</a>
-    </div>
-  </nav>
 
-  <section class="section" style="min-height: 85vh; display: flex; align-items: center; justify-content: center;">
-    <div class="card" style="max-width: 480px; width: 100%; padding: 40px;">
-      <div style="margin-bottom: 28px;">
-        <span class="label-badge" style="margin-bottom: 12px;">Get Started</span>
-        <h2 style="margin-top: 10px; margin-bottom: 8px;">Create Account</h2>
-        <p class="muted">Register your details. Your role will be verified and assigned by an administrator.</p>
-      </div>
+  <div class="auth-viewport">
+    <div class="auth-overlay"></div>
 
-      <form id="signupForm" autocomplete="off">
-        <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <label for="uuid" style="margin-bottom: 0;">User UUID</label>
-            <button type="button" onclick="generateUUID('uuid')" style="background: none; border: none; color: var(--primary); font-size: 12px; font-weight: 600; cursor: pointer;">↻ New UUID</button>
+    <div class="auth-card-wrap">
+      <div class="auth-card">
+
+        <!-- SECI Official Branding & Header -->
+        <div class="brand-header">
+          <img src="/assets/seci.png" alt="Solar Energy Corporation of India Limited" class="brand-logo-img">
+          <div class="org-name">Solar Energy Corporation of India Limited</div>
+          <div class="org-sub">(A Government of India Enterprise)</div>
+          <h1 class="form-heading">Create Admin Account</h1>
+          <p class="form-subtitle">Sign up is only for an administrator. Checker, Approver, HOD, and Vendor accounts are created later from the Admin Panel.</p>
+        </div>
+
+        <!-- Registration Form -->
+        <form id="signupForm" autocomplete="off">
+          <!-- Hidden Functional User UUID (Automated) -->
+          <input type="hidden" id="uuid" name="uuid">
+
+          <!-- Full Name -->
+          <div class="form-field">
+            <label for="name">Full Name</label>
+            <div class="input-wrapper">
+              <span class="input-icon-left">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input type="text" id="name" name="name" class="form-input" placeholder="e.g. Sarah Jenkins" required autocomplete="off">
+            </div>
           </div>
-          <input type="text" id="uuid" name="uuid" placeholder="e.g. 3f28c3e1-6d6a-4b0a-9ce6-1c204c81f5d3" style="font-family: monospace;" required>
-        </div>
-        <div class="form-group">
-          <label for="name">Full Name</label>
-          <input type="text" id="name" name="name" placeholder="e.g. Sarah Jenkins" autocomplete="off" required>
-        </div>
-        <div class="form-group">
-          <label for="email">Work Email</label>
-          <input type="email" id="email" name="email" placeholder="e.g. sarah@company.com" autocomplete="off" required>
-        </div>
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" placeholder="Min. 8 characters" autocomplete="new-password" required>
-        </div>
-        <div class="form-group">
-          <label for="role">Requested Access Role</label>
-          <select id="role" name="role">
-            <option value="vendor">Vendor</option>
-            <option value="reviewer">Reviewer</option>
-            <option value="approver">Approver</option>
-            <option value="hod">HOD</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 8px;">Create Account ↗</button>
-      </form>
-      <p id="msg" style="margin-top: 16px; font-size: 14px; text-align: center;"></p>
 
-      <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); text-align: center;">
-        <p class="muted" style="font-size: 14px;">Already have an account? <a href="/login" style="color: var(--primary); font-weight: 600;">Log in here →</a></p>
+          <!-- Work Email -->
+          <div class="form-field">
+            <label for="email">Work Email</label>
+            <div class="input-wrapper">
+              <span class="input-icon-left">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              </span>
+              <input type="email" id="email" name="email" class="form-input" placeholder="e.g. sarah@company.com" required autocomplete="off">
+            </div>
+          </div>
+
+          <!-- Mobile Number & Requested Role Row -->
+          <div class="form-row">
+            <div class="form-field">
+              <label for="mobile">Mobile Number</label>
+              <div class="input-wrapper">
+                <span class="input-icon-left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </span>
+                <input type="tel" id="mobile" name="mobile" class="form-input" placeholder="+91 98765 43210" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="role">Requested Role</label>
+              <div class="input-wrapper">
+                <span class="input-icon-left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <select id="role" name="role" class="form-input" style="cursor: pointer; -webkit-appearance: none; appearance: none;">
+                  <option value="vendor" selected>Vendor</option>
+                  <option value="reviewer">Reviewer</option>
+                  <option value="approver">Approver</option>
+                  <option value="hod">HOD</option>
+                  <option value="admin">Administrator</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Password & Confirm Password Row -->
+          <div class="form-row">
+            <div class="form-field">
+              <label for="password">Password</label>
+              <div class="input-wrapper">
+                <span class="input-icon-left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="password" name="password" class="form-input" placeholder="Min. 8 chars" required style="padding-right: 38px;" autocomplete="new-password">
+                <button type="button" class="pwd-toggle-btn" aria-label="Toggle password" onclick="togglePasswordVisibility('password', this)">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="confirmPassword">Confirm Password</label>
+              <div class="input-wrapper">
+                <span class="input-icon-left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="confirmPassword" name="confirmPassword" class="form-input" placeholder="Re-enter password" required style="padding-right: 38px;" autocomplete="new-password">
+                <button type="button" class="pwd-toggle-btn" aria-label="Toggle confirm password" onclick="togglePasswordVisibility('confirmPassword', this)">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Security Captcha Verification -->
+          <div class="form-field" style="margin-bottom: 14px;">
+            <label for="captchaInput">Security Verification (Enter Captcha) *</label>
+            <div class="captcha-container">
+              <div class="captcha-display-box" id="captchaBox">
+                <div class="captcha-noise-overlay"></div>
+                <span class="captcha-code-text" id="captchaText">84920</span>
+              </div>
+              <button type="button" class="captcha-refresh-btn" onclick="generateCaptcha()" title="Generate new code" aria-label="Refresh Captcha">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              </button>
+            </div>
+            <div class="input-wrapper">
+              <span class="input-icon-left">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input type="text" id="captchaInput" class="form-input" placeholder="Type the 5-digit number shown above" required autocomplete="off" maxlength="6">
+            </div>
+          </div>
+
+          <!-- Terms & Conditions Checkbox -->
+          <div class="terms-row">
+            <input type="checkbox" id="termsCheck" class="terms-checkbox" required>
+            <label for="termsCheck">
+              I agree to the <a href="#" onclick="alert('SECI Portal Terms:\\n\\nAll vendor access, contract submissions, and clearance verifications are governed by the Indian Electricity Act and SECI corporate governance rules.'); return false;" style="color: var(--primary, #4B2CCB); font-weight: 600; text-decoration: none;">SECI Terms &amp; Compliance Guidelines</a>.
+            </label>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" id="submitBtn" class="submit-btn">
+            <span>Create Account</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </form>
+
+        <p id="msg" class="status-msg"></p>
+
+        <!-- Footer: Link to Login -->
+        <div class="card-footer">
+          Already have an account? <a href="/login">Login here →</a>
+        </div>
+      </div>
+
+      <!-- Return to Home Navigation -->
+      <div class="return-home">
+        <a href="/">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Return to SECI VMS Home
+        </a>
       </div>
     </div>
-  </section>
+  </div>
 
   <script>
-    function generateUUID(id) {
-      document.getElementById(id).value = crypto.randomUUID();
+    // Generate UUID in background
+    function ensureUUID() {
+      const field = document.getElementById('uuid');
+      if (field && !field.value) {
+        field.value = crypto.randomUUID();
+      }
+    }
+
+    let currentCaptcha = '';
+
+    function generateCaptcha() {
+      currentCaptcha = String(Math.floor(10000 + Math.random() * 90000));
+      const el = document.getElementById('captchaText');
+      if (el) el.textContent = currentCaptcha;
+      const inputEl = document.getElementById('captchaInput');
+      if (inputEl) inputEl.value = '';
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (!document.getElementById('uuid').value) {
-        generateUUID('uuid');
-      }
+      ensureUUID();
+      generateCaptcha();
     });
 
-    if (window.location.search) {
-      window.history.replaceState({}, document.title, window.location.pathname);
+    // Password Visibility Toggle
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      
+      btn.innerHTML = isPassword
+        ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.88 9.88 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/><circle cx="12" cy="12" r="3"/></svg>`
+        : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
     }
 
+    // Form Submission & API Integration
     document.getElementById('signupForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const msg = document.getElementById('msg');
-      msg.style.color = 'var(--text-secondary)';
-      msg.textContent = 'Registering account...';
+      const submitBtn = document.getElementById('submitBtn');
 
-      const data = {
-        uuid: document.getElementById('uuid').value.trim() || undefined,
-        name: document.getElementById('name').value.trim(),
-        email: document.getElementById('email').value.trim(),
-        password: document.getElementById('password').value,
-        role: document.getElementById('role').value
+      ensureUUID();
+
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const role = document.getElementById('role').value;
+      const uuid = document.getElementById('uuid').value;
+
+      // Validation
+      if (password.length < 8) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Password must be at least 8 characters long.';
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Passwords do not match. Please verify.';
+        return;
+      }
+
+      // Security Captcha Verification
+      const enteredCaptcha = document.getElementById('captchaInput').value.trim();
+      if (enteredCaptcha !== currentCaptcha) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Invalid security captcha code. Please enter the number shown in the box.';
+        generateCaptcha();
+        document.getElementById('captchaInput').focus();
+        return;
+      }
+
+      msg.style.color = '#475569';
+      msg.textContent = 'Registering user account on SECI VMS...';
+      submitBtn.disabled = true;
+
+      const payload = {
+        uuid: uuid || undefined,
+        name: name,
+        email: email,
+        password: password,
+        role: role
       };
 
       try {
         const res = await fetch('/api/auth/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
+          body: JSON.stringify(payload)
         });
         const result = await res.json();
+
         if (res.ok) {
           msg.style.color = '#15803D';
-          msg.textContent = 'Account created successfully! Redirecting to login...';
-          document.getElementById('signupForm').reset();
-          generateUUID('uuid');
+          msg.textContent = 'Account successfully registered! Redirecting to login...';
           setTimeout(() => {
             window.location.href = '/login';
-          }, 1200);
+          }, 600);
         } else {
+          submitBtn.disabled = false;
           msg.style.color = '#DC2626';
-          msg.textContent = result.error || 'Failed to create account';
+          msg.textContent = (result.error || 'Registration failed') + '. Please review your input.';
         }
       } catch (err) {
+        submitBtn.disabled = false;
         msg.style.color = '#DC2626';
-        msg.textContent = 'Network communication error. Please try again.';
+        msg.textContent = 'Network communication error. Please ensure server is running.';
       }
     });
   </script>

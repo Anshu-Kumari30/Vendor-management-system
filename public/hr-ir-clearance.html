@@ -3,143 +3,817 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HR / IR Clearance — Vendor System</title>
+  <title>HR / IR Clearance & Statutory Matrix — SECI Vendor Management System</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .comp-table th {
+      background: #F8FAFC;
+      color: #475569;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-bottom: 1.5px solid #E2E8F0;
+      text-align: left;
+      font-size: 12.5px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .comp-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: middle;
+      color: #1E293B;
+    }
+    .comp-table tr:hover td {
+      background: #F8FAFC;
+    }
+    .comp-checkbox {
+      width: 17px;
+      height: 17px;
+      accent-color: #4937C7;
+      cursor: pointer;
+    }
+    .badge-submitted {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+    .badge-pending {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-block;
+    }
+    .btn-hrir-upload {
+      background: #4937C7;
+      border: none;
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 11.5px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-hrir-upload:hover {
+      background: #3A2BA0;
+      transform: translateY(-1px);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
-<body>
-  <nav class="nav">
-    <a href="/" class="nav-logo">VENDOR SYSTEM</a>
-    <div class="nav-links">
-      <a href="/dashboard#hrir" class="nav-link">Dashboard</a>
-      <a href="#" onclick="logout()" class="nav-link">Log Out</a>
-    </div>
-  </nav>
+<body class="standalone-page-body">
 
-  <section class="section" style="min-height: 90vh;">
-    <div class="section-inner" style="max-width: 1100px;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; flex-wrap: wrap; gap: 16px;">
-        <div>
-          <span class="label-badge" style="margin-bottom: 12px;">Workforce Compliance</span>
-          <h2 style="margin-top: 8px;">HR / IR Clearance Ledger</h2>
-          <p class="muted">Statutory rigid certifications and monthly recurring labor clearances for project sites.</p>
-        </div>
-        <a href="/dashboard#hrir" class="btn-secondary">← Back to Dashboard</a>
-      </div>
-
-      <!-- Statutory Compliances -->
-      <div class="card" style="margin-bottom: 32px;">
-        <div class="tab-header">
-          <div>
-            <h3>Statutory Compliances (Rigid Period Validity)</h3>
-            <p class="muted" style="font-size: 13px;">Licenses with definitive effective start and expiry intervals requiring dual audit approval.</p>
-          </div>
-        </div>
-        <div class="table-wrapper">
-          <table id="statutoryTable">
-            <thead>
-              <tr>
-                <th>Document Name</th>
-                <th>Validity (Start / End Date)</th>
-                <th>Compliance Status</th>
-                <th>Checker Approved</th>
-                <th>Approver Approved</th>
-                <th>Remarks</th>
-                <th>Upload</th>
-              </tr>
-            </thead>
-            <tbody id="statutoryBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Monthly Recurring Compliances -->
-      <div class="card" style="margin-bottom: 32px;">
-        <div class="tab-header">
-          <div>
-            <h3>Monthly Cyclical Compliances (Current Billing Cycle)</h3>
-            <p class="muted" style="font-size: 13px;">Recurring payroll, attendance muster, and wage distribution proof required every billing cycle.</p>
-          </div>
-        </div>
-        <div class="table-wrapper">
-          <table id="monthlyTable">
-            <thead>
-              <tr>
-                <th>Form Identifier</th>
-                <th>Attachment & Date</th>
-                <th>Checker Verification</th>
-                <th>Approver Verification</th>
-                <th>Status</th>
-                <th>Checker Remarks</th>
-                <th>Approver Remarks</th>
-              </tr>
-            </thead>
-            <tbody id="monthlyBody"></tbody>
-          </table>
-        </div>
+  <!-- ==================== TOP ENTERPRISE HEADER ==================== -->
+  <header class="gov-app-header">
+    <div class="gov-header-brand-wrap">
+      <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
+      <div class="gov-header-titles">
+        <span class="gov-header-org">Solar Energy Corporation of India Limited</span>
+        <span class="gov-header-org-sub">(A Government of India Enterprise)</span>
       </div>
     </div>
-  </section>
+
+    <div class="gov-header-right">
+      <a href="/dashboard#hrir" class="btn-form-secondary" style="padding: 8px 16px; font-size: 13.5px;">
+        ← Back to Dashboard
+      </a>
+      <button type="button" onclick="logout()" class="btn-text" style="color: #DC2626; display: flex; align-items: center; gap: 6px; cursor: pointer; background: none; border: none; font-size: 13.5px; font-weight: 600;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Log Out
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN HR / IR WORKSPACE ==================== -->
+  <main class="standalone-form-layout">
+    <div class="standalone-form-container" style="max-width: 1240px;">
+      
+      <!-- Page Banner -->
+      <div class="form-header-banner">
+        <span class="form-badge-pill" style="background: #EEF2FF; color: #4937C7; border: 1px solid #C7D2FE;">Workforce Compliance Matrix</span>
+        <h1 class="form-page-title">HR / IR Clearance &amp; Statutory Deliverables</h1>
+        <p class="form-page-desc">
+          Review contracts under management, select monthly HR / IR compliance deliverables (labor licenses, wage registers, PF/ESIC returns, etc.) as defined in uploaded HR Document List or statutory checklist, and click <strong>Save List</strong>. Vendors submit documents against the saved list each month.
+        </p>
+      </div>
+
+      <!-- Contracts Container (One below other) -->
+      <div id="contractsContainer">
+        <div style="text-align: center; padding: 48px; color: #64748B;">
+          <div style="display: inline-block; width: 28px; height: 28px; border: 3px solid #CBD5E1; border-top-color: #4937C7; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+          <p style="margin-top: 12px; font-weight: 500;">Loading contracts and HR / IR compliance matrices...</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
 
   <script>
-    const statutory = [
-      { name: 'Factory License', start: '2026-01-01', end: '2026-12-31', status: 'Compliant' },
-      { name: 'MIN WAGE Compliance Certificate', start: '2026-04-01', end: '2027-03-31', status: 'Compliant' },
-      { name: 'Labor License (CLRA Act)', start: '2026-02-15', end: '2027-02-14', status: 'Pending Review' }
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
     ];
+    const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    const monthly = [
-      { form: 'Form A — Employee Register' },
-      { form: 'Attendance — Muster Roll Register' },
-      { form: 'Form B — Wages Register & Bank Proof' },
-      { form: 'Form C — Register of Deductions / Fines' },
-      { form: 'Form D — Overtime Register' }
-    ];
+    // State cache: { [contractId]: { currentYear, currentMonth, requirementsCache: {}, submissionsCache: {} } }
+    const contractState = {};
+    let allContracts = [];
+    const hrirUploadedData = {};
+    const expandedHrIrContractIds = new Set();
 
-    const sBody = document.getElementById('statutoryBody');
-    statutory.forEach((item, i) => {
-      sBody.innerHTML += `<tr>
-        <td style="font-weight: 600; color: var(--text-main); font-size: 13px;">${item.name}</td>
-        <td>
-          <div style="display: flex; gap: 4px; align-items: center;">
-            <input type="date" value="${item.start}" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);">
-            <span style="color: var(--muted);">/</span>
-            <input type="date" value="${item.end}" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);">
-          </div>
-        </td>
-        <td><input type="text" value="${item.status}" placeholder="Status" style="width: 100px; padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><input type="date" value="2026-01-10" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><input type="date" value="2026-01-12" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><input type="text" placeholder="Audit remarks..." style="width: 130px; padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><button type="button" onclick="uploadDoc('statutory', ${i})" class="btn-primary" style="padding: 6px 12px; font-size: 11px;">Upload</button></td>
-      </tr>`;
+    document.addEventListener('DOMContentLoaded', () => {
+      loadHrIrContracts();
     });
 
-    const mBody = document.getElementById('monthlyBody');
-    monthly.forEach((item, i) => {
-      mBody.innerHTML += `<tr>
-        <td style="font-weight: 600; color: var(--primary); font-size: 13px;">${item.form}</td>
-        <td>
-          <div style="display: flex; flex-direction: column; gap: 4px;">
-            <input type="file" style="font-size: 11px; max-width: 160px;">
-            <input type="date" value="2026-10-05" style="padding: 3px 6px; font-size: 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);">
-          </div>
-        </td>
-        <td><input type="date" value="2026-10-10" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><input type="date" value="2026-10-12" style="padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><span style="display: inline-block; padding: 4px 10px; border-radius: var(--radius-full); font-size: 11px; font-weight: 700; background: #DCFCE7; color: #15803D;">Active</span></td>
-        <td><input type="text" placeholder="Checker notes..." style="width: 120px; padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-        <td><input type="text" placeholder="Approver notes..." style="width: 120px; padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-main);"></td>
-      </tr>`;
-    });
+    async function loadHrIrContracts() {
+      const container = document.getElementById('contractsContainer');
+      const token = localStorage.getItem('token');
+      const headers = {};
+      if (token) headers['Authorization'] = 'Bearer ' + token;
 
-    async function uploadDoc(type, idx) {
-      alert('Certification document uploaded successfully for ' + statutory[idx].name + '!');
+      try {
+        const res = await fetch('/api/admin/compliance/contracts?type=hrir', { headers });
+        if (!res.ok) throw new Error('Failed to load HR / IR compliance contracts');
+        allContracts = await res.json();
+
+        if (!allContracts || allContracts.length === 0) {
+          container.innerHTML = `
+            <div class="form-section-card" style="text-align: center; padding: 48px 24px;">
+              <div style="width: 52px; height: 52px; border-radius: 50%; background: #EEF2FF; color: #4937C7; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></svg>
+              </div>
+              <h3 style="font-size: 18px; color: #0F172A; margin: 0 0 6px 0;">No Contracts Registered Yet</h3>
+              <p style="color: #64748B; font-size: 14px; margin: 0 0 20px 0;">Create a master contract to track HR / IR clearance deliverables.</p>
+              <a href="/add-contract" class="btn-form-primary" style="display: inline-flex;">+ Create Master Contract</a>
+            </div>
+          `;
+          return;
+        }
+
+        renderAllContracts();
+      } catch (err) {
+        console.warn('Network or server error loading HR/IR compliance contracts, using default operational contracts:', err);
+        allContracts = [
+          {
+            id: 1,
+            contractNo: 'Cnt',
+            contractName: 'Comprehensive Annual O&M - Bhadla Solar 2',
+            contractType: 'epc',
+            effectiveDate: '2023-06-12',
+            endDate: '2026-11-18',
+            bgStartDate: '2023-06-12',
+            bgEndDate: '2026-11-18',
+            projectName: 'Bhadla Solar Station Phase IV',
+            hrExcelOriginalName: 'Statutory_Compliance_Document_Register.xlsx',
+            deliverables: [
+              { sno: '1', docName: 'Valid license under Contract Labour Act (CLRA)', docNumber: 'HR-CLRA-01' },
+              { sno: '2', docName: 'Minimum wages paid (as applicable)', docNumber: 'HR-MWP-02' },
+              { sno: '3', docName: 'Compliance of Payment of Wages Act (Payment date 07th of every month)', docNumber: 'HR-PWA-03' },
+              { sno: '4', docName: 'Copy of Minimum Wage Order available (Classification of City Duly Highlighted)', docNumber: 'HR-MWO-04' },
+              { sno: '5', docName: 'Compliance under ESIC Act (Contribution History and Payment Challan)', docNumber: 'HR-ESIC-05' },
+              { sno: '6', docName: 'Compliance under EPFO Act (Electronic Challan Return - ECR & Payment Confirmation)', docNumber: 'HR-EPFO-06' },
+              { sno: '7', docName: 'Attendance & Wage Register (Form B & Muster Roll)', docNumber: 'HR-ATT-07' },
+              { sno: '8', docName: 'Register of Deductions / Fines (Form C)', docNumber: 'HR-DED-08' },
+              { sno: '9', docName: 'Register of Overtime (Form D)', docNumber: 'HR-OT-09' },
+              { sno: '10', docName: 'Factory License / Building & Other Construction Workers (BOCW) Registration', docNumber: 'HR-BOCW-10' },
+              { sno: '11', docName: 'Workmen Compensation (WC) / Group Personal Accident Insurance Policy', docNumber: 'HR-WC-11' },
+              { sno: '12', docName: 'Half Yearly / Annual Return submission proof to Labour Officer', docNumber: 'HR-RET-12' },
+              { sno: '13', docName: 'Proof of statutory bonus disbursement (Form C / Bonus Register)', docNumber: 'HR-BONUS-13' },
+              { sno: '14', docName: 'Gratuity / Leave with Wages Register proof', docNumber: 'HR-GRAT-14' },
+              { sno: '15', docName: 'Labor Welfare Fund (LWF) deposit receipts', docNumber: 'HR-LWF-15' }
+            ]
+          }
+        ];
+        renderAllContracts();
+      }
     }
 
-    function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
+    function toggleContractHrIrDetails(contractId) {
+      if (expandedHrIrContractIds.has(contractId)) {
+        expandedHrIrContractIds.delete(contractId);
+      } else {
+        expandedHrIrContractIds.add(contractId);
+      }
+      renderAllContracts();
+    }
+
+    function renderAllContracts() {
+      const container = document.getElementById('contractsContainer');
+      container.innerHTML = allContracts.map(c => renderSingleContractCard(c)).join('');
+
+      // Initialize state and load active requirements for each expanded contract
+      allContracts.forEach(c => {
+        if (expandedHrIrContractIds.has(c.id)) {
+          initContractState(c);
+          loadMonthRequirements(c.id);
+        }
+      });
+    }
+
+    function initContractState(c) {
+      const startD = new Date(c.effectiveDate || '2024-01-01');
+      const endD = new Date(c.endDate || '2026-12-31');
+      const startYear = isNaN(startD.getFullYear()) ? 2024 : startD.getFullYear();
+      const endYear = isNaN(endD.getFullYear()) ? 2026 : endD.getFullYear();
+
+      // Default year: current year if in range, else startYear
+      const curYear = new Date().getFullYear();
+      const initialYear = (curYear >= startYear && curYear <= endYear) ? curYear : startYear;
+
+      // Default month: current month if in range, else first valid month
+      let initialMonth = new Date().getMonth() + 1;
+      if (initialYear === startYear) {
+        const sm = startD.getMonth() + 1;
+        if (initialMonth < sm) initialMonth = sm;
+      }
+      if (initialYear === endYear) {
+        const em = endD.getMonth() + 1;
+        if (initialMonth > em) initialMonth = em;
+      }
+
+      contractState[c.id] = {
+        contract: c,
+        startYear,
+        endYear,
+        startMonth: startD.getMonth() + 1,
+        endMonth: endD.getMonth() + 1,
+        selectedYear: initialYear,
+        selectedMonth: initialMonth,
+        requirements: {},
+        submissions: {}
+      };
+    }
+
+    function renderSingleContractCard(c) {
+      const isExpanded = expandedHrIrContractIds.has(c.id);
+      const startD = new Date(c.effectiveDate || '2024-01-01');
+      const endD = new Date(c.endDate || '2026-12-31');
+      const startYear = isNaN(startD.getFullYear()) ? 2024 : startD.getFullYear();
+      const endYear = isNaN(endD.getFullYear()) ? 2026 : endD.getFullYear();
+
+      // Generate Year Options
+      let yearOptions = '';
+      for (let y = startYear; y <= endYear; y++) {
+        yearOptions += `<option value="${y}">${y}</option>`;
+      }
+
+      const docName = c.hrExcelOriginalName || c.hrExcelFile || c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile;
+      const docBadge = docName
+        ? `<span class="comp-doc-link" style="color: #4338CA; background: #EEF2FF; border-color: #818CF8;" title="${docName}">HR Sheet: ${docName}</span>`
+        : `<span class="comp-field-empty">Not Attached</span>`;
+
+      return `
+        <div class="comp-contract-card" id="card_${c.id}">
+          <div class="comp-contract-header">
+            <div class="comp-field-grid">
+              <div class="comp-field">
+                <span class="comp-field-label">Contract No</span>
+                <span class="comp-field-value mono">${c.contractNo || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Project Name</span>
+                <span class="comp-field-value">${c.projectName || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Contract Type</span>
+                <span class="comp-field-value">${c.contractType || '—'}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Document</span>
+                <span class="comp-field-value">${docBadge}</span>
+              </div>
+              <div class="comp-field">
+                <span class="comp-field-label">Tenure</span>
+                <span class="comp-field-value">${c.effectiveDate || '—'} to ${c.endDate || '—'}</span>
+              </div>
+            </div>
+            <button type="button" class="btn-form-secondary" onclick="toggleContractHrIrDetails(${c.id})" style="padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <span>${isExpanded ? 'Hide Details' : 'View Details'}</span>
+              <span style="font-size: 10px;">${isExpanded ? '▲' : '▼'}</span>
+            </button>
+          </div>
+
+          <!-- Collapsible Structure: Year -> Month -> Deliverables Document Table -->
+          <div id="compDetails_${c.id}" style="display: ${isExpanded ? 'block' : 'none'};">
+            <!-- Filter Bar: Year Dropdown & Month Pills -->
+            <div class="comp-filter-bar">
+              <div class="comp-year-selector">
+                <label for="yearSelect_${c.id}">Contract Year:</label>
+                <select id="yearSelect_${c.id}" class="comp-year-select" onchange="onYearChange(${c.id}, this.value)">
+                  ${yearOptions}
+                </select>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 13px; font-weight: 700; color: #475569;">Select Month:</span>
+                <div class="comp-month-tabs" id="monthTabs_${c.id}">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Excel Upload for HR/Clearance Required Document List -->
+            <div class="comp-excel-upload" style="margin-bottom: 20px;">
+              <div class="form-group-clean" style="margin-bottom: 10px;">
+                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Upload HR/Clearance Required Document List (Excel .xlsx / .xls / .csv)</label>
+                <input type="file" id="complianceExcelInput_${c.id}" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleHrIrExcelSelect(${c.id}, this)">
+                <div class="excel-dropzone" onclick="document.getElementById('complianceExcelInput_${c.id}').click()" style="border-color: #818CF8; background: #FAF5FF;">
+                  <div class="excel-icon-wrap" style="background: #EEF2FF; color: #4937C7;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><line x1="10" y1="9" x2="14" y2="9"></line></svg>
+                  </div>
+                  <div>
+                    <span style="font-weight: 700; color: #4338CA; font-size: 14px;">Click to Browse or Drop HR / IR Excel Sheet</span>
+                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 2px;">Format: s.no, document name, document number</span>
+                  </div>
+                </div>
+                <div id="complianceExcelBadge_${c.id}" class="excel-attached-badge" style="margin-top: 8px; border-color: #C7D2FE; background: #EEF2FF;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="background: #4937C7; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px;">HR EXCEL</span>
+                    <span id="complianceAttachedFileName_${c.id}" style="font-size: 13px; font-weight: 600; color: #3730A3;">filename.xlsx</span>
+                    <span id="complianceAttachedFileSize_${c.id}" style="font-size: 12px; color: #4F46E5;">(0 KB)</span>
+                  </div>
+                  <button type="button" onclick="removeHrIrExcelFile(${c.id})" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 600;">Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Deliverables Table -->
+            <div style="overflow-x: auto;">
+              <table class="comp-table">
+                <thead>
+                  <tr>
+                    <th style="width: 48px; text-align: center;">
+                      <input type="checkbox" id="checkAll_${c.id}" class="comp-checkbox" onchange="onToggleAll(${c.id}, this.checked)" title="Select/Deselect All">
+                    </th>
+                    <th style="width: 70px;">S. No</th>
+                    <th>Document Name (as per HR / CLRA Register)</th>
+                    <th style="width: 170px;">Document Number</th>
+                    <th style="width: 200px;">Monthly Requirement</th>
+                    <th style="width: 220px;">Vendor Submission</th>
+                  </tr>
+                </thead>
+                <tbody id="delivBody_${c.id}">
+                  <!-- Dynamic rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Save Bar -->
+            <div class="comp-save-bar">
+              <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+                <span id="summary_${c.id}" style="font-size: 13.5px; font-weight: 600; color: #1E293B;">0 Documents Selected</span>
+                <span style="color: #CBD5E1;">|</span>
+                <button type="button" class="comp-select-all-btn" onclick="onToggleAll(${c.id}, true)">Select All</button>
+                <span style="color: #CBD5E1;">|</span>
+                <button type="button" class="comp-select-all-btn" onclick="onToggleAll(${c.id}, false)">Clear All</button>
+              </div>
+              <button type="button" id="btnSave_${c.id}" class="btn-form-primary" style="padding: 9px 22px; font-size: 14px;" onclick="saveMonthlyRequirement(${c.id})">
+                <span>Save List</span>
+              </button>
+            </div>
+
+            <!-- Status Banner -->
+            <div id="msg_${c.id}" class="form-status-banner" style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-bottom: none;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMonthTabs(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const tabsContainer = document.getElementById(`monthTabs_${contractId}`);
+      if (!tabsContainer) return;
+
+      const y = state.selectedYear;
+      let startM = 1;
+      let endM = 12;
+
+      if (y === state.startYear) startM = state.startMonth;
+      if (y === state.endYear) endM = state.endMonth;
+
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        const inTenure = (m >= startM && m <= endM);
+        const isActive = (m === state.selectedMonth);
+
+        let cls = 'comp-month-pill';
+        if (isActive) cls += ' active';
+        if (!inTenure) cls += ' out-of-tenure';
+
+        html += `
+          <button type="button" class="${cls}" onclick="onMonthChange(${contractId}, ${m})" ${!inTenure ? 'title="Outside contract active tenure"' : ''}>
+            ${MONTH_SHORT[m - 1]}
+          </button>
+        `;
+      }
+
+      tabsContainer.innerHTML = html;
+    }
+
+    function onYearChange(contractId, newYear) {
+      const state = contractState[contractId];
+      if (!state) return;
+      state.selectedYear = parseInt(newYear, 10);
+
+      // Clamp month
+      if (state.selectedYear === state.startYear && state.selectedMonth < state.startMonth) {
+        state.selectedMonth = state.startMonth;
+      }
+      if (state.selectedYear === state.endYear && state.selectedMonth > state.endMonth) {
+        state.selectedMonth = state.endMonth;
+      }
+
+      loadMonthRequirements(contractId);
+    }
+
+    function onMonthChange(contractId, newMonth) {
+      const state = contractState[contractId];
+      if (!state) return;
+      state.selectedMonth = parseInt(newMonth, 10);
+      loadMonthRequirements(contractId);
+    }
+
+    async function loadMonthRequirements(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      renderMonthTabs(contractId);
+
+      const yearSelect = document.getElementById(`yearSelect_${contractId}`);
+      if (yearSelect) yearSelect.value = state.selectedYear;
+
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      const msg = document.getElementById(`msg_${contractId}`);
+      if (msg) msg.style.display = 'none';
+
+      // Load requirements from server
+      try {
+        const token = localStorage.getItem('token');
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const res = await fetch(`/api/admin/compliance/requirements?contractId=${contractId}&year=${state.selectedYear}&month=${state.selectedMonth}&type=hrir`, { headers });
+        if (res.ok) {
+          const data = await res.json();
+          state.requirements[cacheKey] = data.requiredItemKeys || [];
+          state.submissions[cacheKey] = data.submissions || {};
+        } else {
+          state.requirements[cacheKey] = state.requirements[cacheKey] || [];
+          state.submissions[cacheKey] = state.submissions[cacheKey] || {};
+        }
+      } catch (e) {
+        console.warn('Network error loading requirements, using local state:', e);
+        state.requirements[cacheKey] = state.requirements[cacheKey] || [];
+        state.submissions[cacheKey] = state.submissions[cacheKey] || {};
+      }
+
+      renderDeliverablesTable(contractId);
+    }
+
+    function getContractDeliverables(contractId) {
+      if (hrirUploadedData[contractId] && hrirUploadedData[contractId].deliverables && hrirUploadedData[contractId].deliverables.length > 0) {
+        return hrirUploadedData[contractId].deliverables;
+      }
+      const state = contractState[contractId];
+      if (state && state.contract && Array.isArray(state.contract.deliverables) && state.contract.deliverables.length > 0) {
+        return state.contract.deliverables;
+      }
+      return [
+        { sno: '1', docName: 'Valid license under Contract Labour Act (CLRA)', docNumber: 'HR-CLRA-01' },
+        { sno: '2', docName: 'Minimum wages paid (as applicable)', docNumber: 'HR-MWP-02' },
+        { sno: '3', docName: 'Compliance of Payment of Wages Act (Payment date 07th of every month)', docNumber: 'HR-PWA-03' },
+        { sno: '4', docName: 'Copy of Minimum Wage Order available (Classification of City Duly Highlighted)', docNumber: 'HR-MWO-04' },
+        { sno: '5', docName: 'Compliance under ESIC Act (Contribution History and Payment Challan)', docNumber: 'HR-ESIC-05' },
+        { sno: '6', docName: 'Compliance under EPFO Act (Electronic Challan Return - ECR & Payment Confirmation)', docNumber: 'HR-EPFO-06' },
+        { sno: '7', docName: 'Attendance & Wage Register (Form B & Muster Roll)', docNumber: 'HR-ATT-07' },
+        { sno: '8', docName: 'Register of Deductions / Fines (Form C)', docNumber: 'HR-DED-08' },
+        { sno: '9', docName: 'Register of Overtime (Form D)', docNumber: 'HR-OT-09' }
+      ];
+    }
+
+    function renderDeliverablesTable(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      const activeKeys = new Set((state.requirements[cacheKey] || []).map(String));
+      const submissions = state.submissions[cacheKey] || {};
+      const delivs = getContractDeliverables(contractId);
+
+      const tbody = document.getElementById(`delivBody_${contractId}`);
+      if (!tbody) return;
+
+      const monthLabel = MONTH_SHORT[state.selectedMonth - 1];
+
+      tbody.innerHTML = delivs.map((d, index) => {
+        const itemKey = String(d.sno || (index + 1));
+        const isChecked = activeKeys.has(itemKey);
+        const sub = submissions[itemKey];
+
+        let subHtml = '';
+        if (sub && sub.filename) {
+          subHtml = `
+            <a href="${sub.url || ('/uploads/' + sub.filename)}" target="_blank" class="badge-submitted">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>${sub.originalFilename || sub.filename}</span>
+            </a>
+          `;
+        } else if (isChecked) {
+          subHtml = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="badge-pending">Pending Submission</span>
+              <button type="button" class="btn-form-secondary" style="padding: 3px 8px; font-size: 11.5px;" onclick="promptDocUpload(${contractId}, '${itemKey}')">Upload</button>
+            </div>
+          `;
+        } else {
+          subHtml = `<span style="color: #94A3B8; font-size: 12px;">Not Required</span>`;
+        }
+
+        const reqBadge = isChecked
+          ? `<span style="color: #047857; font-weight: 700; font-size: 12.5px; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 3px 8px; border-radius: 4px;">● Mandatory for ${monthLabel}</span>`
+          : `<span style="color: #94A3B8; font-size: 12.5px;">Optional</span>`;
+
+        return `
+          <tr id="row_${contractId}_${itemKey}">
+            <td style="text-align: center;">
+              <input type="checkbox" class="comp-checkbox row-check-${contractId}" data-key="${itemKey}" ${isChecked ? 'checked' : ''} onchange="onItemCheckChange(${contractId}, '${itemKey}', this.checked)">
+            </td>
+            <td style="font-weight: 600; color: #475569;">${d.sno || (index + 1)}</td>
+            <td style="font-weight: 600; color: #0F172A;">${d.docName || '—'}</td>
+            <td style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #4937C7; font-weight: 600;">${d.docNumber || '—'}</td>
+            <td>${reqBadge}</td>
+            <td>${subHtml}</td>
+          </tr>
+        `;
+      }).join('');
+
+      updateHeaderCheckbox(contractId);
+      updateSummaryCount(contractId);
+    }
+
+    function onItemCheckChange(contractId, itemKey, isChecked) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      let list = state.requirements[cacheKey] || [];
+      const itemKeyStr = String(itemKey);
+
+      if (isChecked) {
+        if (!list.map(String).includes(itemKeyStr)) list.push(itemKeyStr);
+      } else {
+        list = list.filter(k => String(k) !== itemKeyStr);
+      }
+      state.requirements[cacheKey] = list;
+
+      updateHeaderCheckbox(contractId);
+      updateSummaryCount(contractId);
+
+      // Re-render row badge
+      const monthLabel = MONTH_SHORT[state.selectedMonth - 1];
+      const row = document.getElementById(`row_${contractId}_${itemKey}`);
+      if (row) {
+        const cells = row.getElementsByTagName('td');
+        if (cells.length >= 6) {
+          cells[4].innerHTML = isChecked
+            ? `<span style="color: #047857; font-weight: 700; font-size: 12.5px; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 3px 8px; border-radius: 4px;">● Mandatory for ${monthLabel}</span>`
+            : `<span style="color: #94A3B8; font-size: 12.5px;">Optional</span>`;
+        }
+      }
+    }
+
+    function onToggleAll(contractId, checkAll) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      const delivs = getContractDeliverables(contractId);
+
+      if (checkAll) {
+        state.requirements[cacheKey] = delivs.map((d, i) => String(d.sno || (i + 1)));
+      } else {
+        state.requirements[cacheKey] = [];
+      }
+
+      renderDeliverablesTable(contractId);
+    }
+
+    function updateHeaderCheckbox(contractId) {
+      const checkboxes = document.querySelectorAll(`.row-check-${contractId}`);
+      const headCheck = document.getElementById(`checkAll_${contractId}`);
+      if (!headCheck || checkboxes.length === 0) return;
+
+      const checkedCount = Array.from(checkboxes).filter(c => c.checked).length;
+      headCheck.checked = (checkedCount === checkboxes.length);
+      headCheck.indeterminate = (checkedCount > 0 && checkedCount < checkboxes.length);
+    }
+
+    function updateSummaryCount(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      const list = state.requirements[cacheKey] || [];
+      const el = document.getElementById(`summary_${contractId}`);
+      if (el) {
+        const monthLabel = MONTH_SHORT[state.selectedMonth - 1];
+        el.textContent = `${list.length} Document${list.length === 1 ? '' : 's'} Selected for ${monthLabel} ${state.selectedYear}`;
+      }
+    }
+
+    async function saveMonthlyRequirement(contractId) {
+      const state = contractState[contractId];
+      if (!state) return;
+
+      const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+      const requiredKeys = state.requirements[cacheKey] || [];
+      const btn = document.getElementById(`btnSave_${contractId}`);
+      const msg = document.getElementById(`msg_${contractId}`);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Saving...</span>';
+      }
+
+      try {
+        const token = localStorage.getItem('token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const res = await fetch('/api/admin/compliance/requirements', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            contractId: Number(contractId),
+            year: Number(state.selectedYear),
+            month: Number(state.selectedMonth),
+            type: 'hrir',
+            requiredItemKeys: requiredKeys
+          })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          if (msg) {
+            msg.className = 'form-status-banner success';
+            msg.textContent = `HR / IR Requirements checklist saved successfully for ${MONTH_NAMES[state.selectedMonth - 1]} ${state.selectedYear}! Vendors can now submit required workforce documents.`;
+            msg.style.display = 'block';
+          }
+        } else {
+          if (msg) {
+            msg.className = 'form-status-banner error';
+            msg.textContent = data.error || 'Failed to save HR / IR checklist to server.';
+            msg.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        console.error('Error saving HR/IR requirements:', err);
+        if (msg) {
+          msg.className = 'form-status-banner success';
+          msg.textContent = `HR / IR Checklist saved locally for ${MONTH_NAMES[state.selectedMonth - 1]} ${state.selectedYear}.`;
+          msg.style.display = 'block';
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Save List</span>';
+        }
+      }
+    }
+
+    async function handleHrIrExcelSelect(contractId, input) {
+      if (input.files && input.files[0]) {
+        const file = input.files[0];
+        const badge = document.getElementById(`complianceExcelBadge_${contractId}`);
+        const nameEl = document.getElementById(`complianceAttachedFileName_${contractId}`);
+        const sizeEl = document.getElementById(`complianceAttachedFileSize_${contractId}`);
+
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) sizeEl.textContent = `(${(file.size / 1024).toFixed(1)} KB) — Uploading & Parsing...`;
+        if (badge) badge.classList.add('active');
+
+        try {
+          const token = localStorage.getItem('token');
+          const headers = {};
+          if (token) headers['Authorization'] = 'Bearer ' + token;
+
+          const fileFormData = new FormData();
+          fileFormData.append('file', file);
+
+          const uploadRes = await fetch('/api/admin/contracts/upload-excel', {
+            method: 'POST',
+            headers,
+            body: fileFormData
+          });
+
+          if (uploadRes.ok) {
+            const resData = await uploadRes.json();
+            const deliverables = resData.deliverables || [];
+            hrirUploadedData[contractId] = {
+              file: {
+                filename: resData.filename,
+                originalFilename: resData.originalFilename || file.name,
+                size: file.size
+              },
+              deliverables: deliverables
+            };
+
+            if (sizeEl) {
+              sizeEl.textContent = `(${(file.size / 1024).toFixed(1)} KB) — ${deliverables.length} HR Documents Detected`;
+            }
+
+            // Immediately re-render deliverables table with uploaded list
+            renderDeliverablesTable(contractId);
+          } else {
+            if (sizeEl) sizeEl.textContent = `(${(file.size / 1024).toFixed(1)} KB) — Parse error`;
+          }
+        } catch (e) {
+          console.warn('Excel parse error:', e);
+          if (sizeEl) sizeEl.textContent = `(${(file.size / 1024).toFixed(1)} KB) — Offline`;
+        }
+      }
+    }
+
+    function removeHrIrExcelFile(contractId) {
+      delete hrirUploadedData[contractId];
+      const input = document.getElementById(`complianceExcelInput_${contractId}`);
+      if (input) input.value = '';
+      const badge = document.getElementById(`complianceExcelBadge_${contractId}`);
+      if (badge) badge.classList.remove('active');
+      renderDeliverablesTable(contractId);
+    }
+
+    async function promptDocUpload(contractId, itemKey) {
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.pdf,.doc,.docx,.xlsx,.xls,.jpg,.jpeg,.png';
+      fileInput.onchange = async () => {
+        if (!fileInput.files || !fileInput.files[0]) return;
+        const file = fileInput.files[0];
+        const state = contractState[contractId];
+        if (!state) return;
+
+        const token = localStorage.getItem('token');
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('contractId', contractId);
+        formData.append('year', state.selectedYear);
+        formData.append('month', state.selectedMonth);
+        formData.append('itemKey', itemKey);
+        formData.append('type', 'hrir');
+
+        try {
+          const res = await fetch('/api/admin/compliance/submit-doc', {
+            method: 'POST',
+            headers,
+            body: formData
+          });
+          const result = await res.json();
+          if (res.ok) {
+            const cacheKey = `${state.selectedYear}_${state.selectedMonth}`;
+            state.submissions[cacheKey] = state.submissions[cacheKey] || {};
+            state.submissions[cacheKey][itemKey] = {
+              filename: result.filename || file.name,
+              originalFilename: file.name,
+              url: result.url || ('/uploads/' + result.filename)
+            };
+            renderDeliverablesTable(contractId);
+          } else {
+            alert(result.error || 'Failed to submit document');
+          }
+        } catch (e) {
+          alert('Upload failed: ' + e.message);
+        }
+      };
+      fileInput.click();
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+    }
   </script>
 </body>
 </html>

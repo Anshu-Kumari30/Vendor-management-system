@@ -33,4 +33,50 @@ function requireRole(...allowedRoles) {
   };
 }
 
-module.exports = { verify_token, requireRole, JWT_SECRET };
+const SECI_ROLES = ['admin', 'reviewer', 'approver', 'hod'];
+
+function accessLevelOf(user) {
+  if (!user) return 'view';
+  if (user.role === 'admin') return 'head';
+  return user.accessLevel || 'view';
+}
+
+function isSeciRole(user) {
+  return !!user && SECI_ROLES.includes(user.role);
+}
+
+function canEditFiles(user) {
+  const level = accessLevelOf(user);
+  return level === 'edit' || level === 'head';
+}
+
+function canCreateProject(user) {
+  return accessLevelOf(user) === 'head';
+}
+
+function requireAdminPanel(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+  if (req.user.role === 'admin' || req.user.accessLevel === 'head') return next();
+  return res.status(403).json({ error: 'Admin panel access required' });
+}
+
+function requireFileEdit(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Not authenticated' });
+  if (!canEditFiles(req.user)) {
+    return res.status(403).json({ error: 'View access can only read files' });
+  }
+  next();
+}
+
+module.exports = {
+  verify_token,
+  requireRole,
+  requireAdminPanel,
+  requireFileEdit,
+  accessLevelOf,
+  isSeciRole,
+  canEditFiles,
+  canCreateProject,
+  SECI_ROLES,
+  JWT_SECRET
+};

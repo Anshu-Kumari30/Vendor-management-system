@@ -46,9 +46,59 @@ const Invoice = sequelize.define('Invoice', {
   status: { type: DataTypes.ENUM('pending', 'approved', 'rejected', 'paid'), defaultValue: 'pending' },
   date: { type: DataTypes.DATEONLY },
   remarks: { type: DataTypes.TEXT },
+  
+  // Invoice Details Form Fields
+  selectedPeriod: { type: DataTypes.STRING },
+  invoiceDate: { type: DataTypes.DATEONLY },
+  invoicePeriod: { type: DataTypes.STRING },
+  invoiceBaseAmount: { type: DataTypes.DECIMAL(15, 2) },
+  taxAmount: { type: DataTypes.DECIMAL(15, 2) },
+  periodStart: { type: DataTypes.DATEONLY },
+  periodEnd: { type: DataTypes.DATEONLY },
+  fileName: { type: DataTypes.STRING },
+  filePath: { type: DataTypes.STRING },
+  financeStatus: { type: DataTypes.STRING, defaultValue: 'not_yet_paid' },
+  referenceNumber: { type: DataTypes.STRING },
+  paymentDate: { type: DataTypes.DATEONLY },
+  amountPaid: { type: DataTypes.DECIMAL(15, 2) },
+  deduction: { type: DataTypes.DECIMAL(15, 2) },
+  deductionRemarks: { type: DataTypes.TEXT },
+  retention: { type: DataTypes.DECIMAL(15, 2) },
+  retentionRemarks: { type: DataTypes.TEXT },
+  contractAmount: { type: DataTypes.DECIMAL(15, 2) },
+  taxableTotalAmount: { type: DataTypes.DECIMAL(15, 2) },
+  paymentUtr: { type: DataTypes.STRING },
+  invoiceApprovedDate: { type: DataTypes.DATEONLY },
+  rejectionRemarks: { type: DataTypes.TEXT },
+
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'invoices', timestamps: true });
+
+// Payment Terms Model
+const PaymentTerm = sequelize.define('PaymentTerm', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  vendorId: { type: DataTypes.INTEGER },
+  paymentFrequency: { type: DataTypes.STRING }, // Monthly, Quarterly, Half-Yearly, Yearly
+  gstRate: { type: DataTypes.DECIMAL(5, 2) }, // GST Rate percentage
+  currentQuarterlyReference: { type: DataTypes.STRING }, // Current quarterly reference
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { tableName: 'payment_terms', timestamps: true });
+
+// Invoice Windows Model
+const InvoiceWindow = sequelize.define('InvoiceWindow', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  vendorId: { type: DataTypes.INTEGER },
+  period: { type: DataTypes.STRING }, // e.g., "Q1 2025", "Jan 2025"
+  technical: { type: DataTypes.STRING }, // Technical status/remarks
+  hrIr: { type: DataTypes.STRING }, // HR/IR status/remarks
+  status: { type: DataTypes.ENUM('open', 'closed', 'pending'), defaultValue: 'open' },
+  startDate: { type: DataTypes.DATEONLY },
+  endDate: { type: DataTypes.DATEONLY },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { tableName: 'invoice_windows', timestamps: true });
 
 const MeetingMinute = sequelize.define('MeetingMinute', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
@@ -62,4 +112,4 @@ const MeetingMinute = sequelize.define('MeetingMinute', {
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'meeting_minutes', timestamps: true });
 
-module.exports = { VendorDetail, TechnicalCompliance, HRIR, Invoice, MeetingMinute };
+module.exports = { VendorDetail, TechnicalCompliance, HRIR, Invoice, MeetingMinute, PaymentTerm, InvoiceWindow };
