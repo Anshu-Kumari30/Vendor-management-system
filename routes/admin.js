@@ -10,7 +10,9 @@ const Project = require('../models/Project');
 const Contract = require('../models/Contract');
 const Document = require('../models/Document');
 const MonthlyComplianceRequirement = require('../models/MonthlyComplianceRequirement');
+const ComplianceSubmission = require('../models/ComplianceSubmission');
 const { Department, UserDepartment } = require('../models/Department');
+const VendorContract = require('../models/VendorContract');
 const { verify_token, requireRole, requireAdminPanel, requireFileEdit, canCreateProject, JWT_SECRET } = require('../middleware/auth');
 
 const router = express.Router();
@@ -318,8 +320,8 @@ router.get('/users', verify_token, async (req, res) => {
 
 router.post('/users', verify_token, requireAdminPanel, async (req, res) => {
   try {
-    const { username, email, password, role, uuid, accessLevel } = req.body;
-    const allowedRoles = ['vendor', 'reviewer', 'approver', 'hod', 'admin'];
+    const { username, email, password, role, uuid, accessLevel, contracts } = req.body;
+    const allowedRoles = ['vendor', 'reviewer', 'approver', 'hod', 'acceptor', 'checker', 'admin'];
     const allowedLevels = ['view', 'edit', 'head'];
     const nextRole = allowedRoles.includes(role) ? role : 'vendor';
     const nextLevel = nextRole === 'admin' ? 'head' : (allowedLevels.includes(accessLevel) ? accessLevel : 'edit');
@@ -332,6 +334,16 @@ router.post('/users', verify_token, requireAdminPanel, async (req, res) => {
       role: nextRole,
       accessLevel: nextLevel
     });
+
+    // If vendor role, assign contracts
+    if (nextRole === 'vendor' && Array.isArray(contracts)) {
+      for (const contractId of contracts) {
+        await VendorContract.findOrCreate({
+          where: { vendorId: user.id, contractId: Number(contractId) }
+        });
+      }
+    }
+
     res.status(201).json({ message: 'User created', user: { id: user.id, uuid: user.uuid, name: user.name, email: user.email, role: user.role, accessLevel: user.accessLevel } });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -339,7 +351,7 @@ router.post('/users', verify_token, requireAdminPanel, async (req, res) => {
 router.put('/users/:id/role', verify_token, requireAdminPanel, async (req, res) => {
   try {
     const { role } = req.body;
-    const allowed = ['vendor', 'reviewer', 'approver', 'hod', 'admin'];
+    const allowed = ['vendor', 'reviewer', 'approver', 'hod', 'acceptor', 'checker', 'admin'];
     if (!allowed.includes(role)) return res.status(400).json({ error: 'Invalid role' });
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -401,6 +413,7 @@ router.get('/department-mappings', verify_token, requireAdminPanel, async (req, 
       id: m.id,
       userId: m.userId,
       departmentId: m.departmentId,
+      accessLevel: m.accessLevel,
       userName: userMap[m.userId] ? userMap[m.userId].name : 'Unknown',
       userEmail: userMap[m.userId] ? userMap[m.userId].email : '',
       userRole: userMap[m.userId] ? userMap[m.userId].role : '',
@@ -413,10 +426,17 @@ router.post('/department-mappings', verify_token, requireAdminPanel, async (req,
   try {
     const userId = Number(req.body.userId);
     const departmentId = Number(req.body.departmentId);
+    const accessLevel = req.body.accessLevel || 'no access';
+    const allowedLevels = ['no access', 'view', 'edit', 'head'];
+    if (!allowedLevels.includes(accessLevel)) return res.status(400).json({ error: 'Invalid access level' });
     if (!userId || !departmentId) return res.status(400).json({ error: 'User and department are required' });
     const existing = await UserDepartment.findOne({ where: { userId, departmentId } });
-    if (existing) return res.status(409).json({ error: 'This user is already mapped to that department' });
-    const mapping = await UserDepartment.create({ userId, departmentId });
+    if (existing) {
+      existing.accessLevel = accessLevel;
+      await existing.save();
+      return res.status(200).json({ message: 'Mapping updated', mapping: existing });
+    }
+    const mapping = await UserDepartment.create({ userId, departmentId, accessLevel });
     res.status(201).json({ message: 'Mapping saved', mapping });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -456,6 +476,18 @@ router.get('/projects', flexAuth, async (req, res) => {
   try {
     const isVendor = req.user && req.user.role === 'vendor';
     let projects = await Project.findAll({ order: [['createdAt', 'DESC']] });
+    
+    if (isVendor) {
+      // Filter projects to only those with contracts assigned to this vendor
+      const vendorContracts = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+      const contractIds = vendorContracts.map(vc => vc.contractId);
+      if (contractIds.length === 0) {
+        return res.json([]);
+      }
+      const contracts = await Contract.findAll({ where: { id: contractIds } });
+      const projectIds = [...new Set(contracts.map(c => c.projectId).filter(Boolean))];
+      projects = projects.filter(p => projectIds.includes(p.id));
+    }
     
     if (isVendor) {
       // Return all project fields EXCEPT 03. Performance & Metrics
@@ -620,7 +652,18 @@ router.post('/contracts', flexAuth, requireFileEdit, async (req, res) => {
 
 router.get('/contracts', flexAuth, async (req, res) => {
   try {
-    const contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+    const isVendor = req.user && req.user.role === 'vendor';
+    let contracts;
+    if (isVendor) {
+      const vendorContracts = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+      const contractIds = vendorContracts.map(vc => vc.contractId);
+      if (contractIds.length === 0) {
+        return res.json([]);
+      }
+      contracts = await Contract.findAll({ where: { id: contractIds }, order: [['createdAt', 'DESC']] });
+    } else {
+      contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+    }
     if (!contracts || contracts.length === 0) {
       return res.json(DEFAULT_FALLBACK_CONTRACTS);
     }
@@ -628,6 +671,66 @@ router.get('/contracts', flexAuth, async (req, res) => {
   } catch (e) {
     res.json(DEFAULT_FALLBACK_CONTRACTS);
   }
+});
+
+// ==================== VENDOR-CONTRACT MAPPING ====================
+router.get('/vendor-contracts', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const mappings = await VendorContract.findAll({ order: [['assignedAt', 'DESC']] });
+    const users = await User.findAll({ attributes: ['id', 'name', 'email', 'role'] });
+    const contracts = await Contract.findAll({ attributes: ['id', 'contractNo', 'contractName', 'poNo'] });
+    const userMap = Object.fromEntries(users.map(u => [u.id, u]));
+    const contractMap = Object.fromEntries(contracts.map(c => [c.id, c]));
+    res.json(mappings.map(m => ({
+      id: m.id,
+      vendorId: m.vendorId,
+      contractId: m.contractId,
+      assignedAt: m.assignedAt,
+      vendorName: userMap[m.vendorId] ? userMap[m.vendorId].name : 'Unknown',
+      vendorEmail: userMap[m.vendorId] ? userMap[m.vendorId].email : '',
+      contractNo: contractMap[m.contractId] ? contractMap[m.contractId].contractNo : 'Unknown',
+      contractName: contractMap[m.contractId] ? contractMap[m.contractId].contractName : 'Unknown',
+      poNo: contractMap[m.contractId] ? contractMap[m.contractId].poNo : ''
+    })));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/vendor-contracts', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const { vendorId, contractId } = req.body;
+    if (!vendorId || !contractId) return res.status(400).json({ error: 'Vendor and contract are required' });
+    const existing = await VendorContract.findOne({ where: { vendorId, contractId } });
+    if (existing) return res.status(409).json({ error: 'This contract is already assigned to that vendor' });
+    const mapping = await VendorContract.create({ vendorId, contractId });
+    res.status(201).json({ message: 'Contract assigned to vendor', mapping });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete('/vendor-contracts/:id', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const mapping = await VendorContract.findByPk(req.params.id);
+    if (!mapping) return res.status(404).json({ error: 'Mapping not found' });
+    await mapping.destroy();
+    res.json({ message: 'Contract unassigned from vendor' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/users/:id/contracts', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    const { contracts } = req.body;
+    if (!Array.isArray(contracts)) return res.status(400).json({ error: 'contracts array is required' });
+    const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.role !== 'vendor') return res.status(400).json({ error: 'Only vendor users can have contract assignments' });
+    // Remove existing mappings
+    await VendorContract.destroy({ where: { vendorId: userId } });
+    // Create new mappings
+    for (const contractId of contracts) {
+      await VendorContract.create({ vendorId: userId, contractId: Number(contractId) });
+    }
+    res.json({ message: 'Vendor contracts updated' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ==================== DOCUMENTS ====================
@@ -967,6 +1070,64 @@ router.post('/compliance/submit-doc', flexAuth, upload.single('file'), async (re
           savedBy: req.user ? (req.user.name || req.user.email) : 'vendor'
         });
       }
+
+      // Also create/update ComplianceSubmission record for acceptor workflow
+      await ComplianceSubmission.sync();
+      const existingSub = await ComplianceSubmission.findOne({
+        where: {
+          contractId: Number(contractId),
+          year: Number(year),
+          month: Number(month),
+          sno: String(sno),
+          type: type
+        }
+      });
+
+      if (existingSub && existingSub.status === 'rejected') {
+        // Vendor resubmitting after rejection - increment count, reset to pending
+        existingSub.status = 'pending';
+        existingSub.submissionCount = (existingSub.submissionCount || 1) + 1;
+        existingSub.remarks = null;
+        existingSub.reviewedBy = null;
+        existingSub.reviewedAt = null;
+        existingSub.acceptedBy = null;
+        existingSub.acceptedAt = null;
+        existingSub.rejectedBy = null;
+        existingSub.rejectedAt = null;
+        existingSub.submittedBy = req.user ? (req.user.name || req.user.email) : 'vendor';
+        existingSub.submittedAt = new Date();
+        existingSub.filename = req.file.filename;
+        existingSub.originalFilename = req.file.originalname;
+        existingSub.filePath = req.file.path;
+        existingSub.fileUrl = '/uploads/' + req.file.filename;
+        await existingSub.save();
+      } else if (existingSub) {
+        // Update existing pending submission
+        existingSub.submissionCount = (existingSub.submissionCount || 1) + 1;
+        existingSub.submittedBy = req.user ? (req.user.name || req.user.email) : 'vendor';
+        existingSub.submittedAt = new Date();
+        existingSub.filename = req.file.filename;
+        existingSub.originalFilename = req.file.originalname;
+        existingSub.filePath = req.file.path;
+        existingSub.fileUrl = '/uploads/' + req.file.filename;
+        await existingSub.save();
+      } else {
+        await ComplianceSubmission.create({
+          contractId: Number(contractId),
+          year: Number(year),
+          month: Number(month),
+          sno: String(sno),
+          type: type,
+          filename: req.file.filename,
+          originalFilename: req.file.originalname,
+          filePath: req.file.path,
+          fileUrl: '/uploads/' + req.file.filename,
+          status: 'pending',
+          submissionCount: 1,
+          submittedBy: req.user ? (req.user.name || req.user.email) : 'vendor',
+          submittedAt: new Date()
+        });
+      }
     } catch (err) {
       console.warn('DB submission save failed, kept in memory cache:', err.message);
     }
@@ -975,6 +1136,133 @@ router.post('/compliance/submit-doc', flexAuth, upload.single('file'), async (re
       message: 'Document submitted successfully',
       sno: String(sno),
       file: fileMeta
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ==================== ACCEPTOR WORKFLOW ENDPOINTS ====================
+
+// Get all compliance submissions (for acceptor, hod, admin, checker roles)
+router.get('/compliance/submissions', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const { contractId, year, month, type, status, sno } = req.query;
+    const whereClause = {};
+    if (contractId) whereClause.contractId = Number(contractId);
+    if (year) whereClause.year = Number(year);
+    if (month) whereClause.month = Number(month);
+    if (type) whereClause.type = type;
+    if (status) whereClause.status = status;
+    if (sno) whereClause.sno = String(sno);
+
+    const submissions = await ComplianceSubmission.findAll({
+      where: whereClause,
+      order: [['submittedAt', 'DESC']]
+    });
+
+    res.json(submissions);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Get vendor's own submissions (for vendor to see what needs resubmission)
+router.get('/compliance/submissions/vendor', verify_token, requireRole('vendor', 'admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const { contractId, year, month, type, status } = req.query;
+    const whereClause = {};
+    if (req.user.role === 'vendor') {
+      whereClause.submittedBy = req.user.name || req.user.email;
+    }
+    if (contractId) whereClause.contractId = Number(contractId);
+    if (year) whereClause.year = Number(year);
+    if (month) whereClause.month = Number(month);
+    if (type) whereClause.type = type;
+    if (status) whereClause.status = status;
+
+    const submissions = await ComplianceSubmission.findAll({
+      where: whereClause,
+      order: [['submittedAt', 'DESC']]
+    });
+
+    res.json(submissions);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Accept a submission (acceptor, hod, admin, checker)
+router.put('/compliance/submissions/:id/accept', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const submission = await ComplianceSubmission.findByPk(req.params.id);
+    if (!submission) return res.status(404).json({ error: 'Submission not found' });
+
+    submission.status = 'accepted';
+    submission.reviewedBy = req.user ? (req.user.name || req.user.email) : 'admin';
+    submission.reviewedAt = new Date();
+    submission.acceptedBy = req.user ? (req.user.name || req.user.email) : 'admin';
+    submission.acceptedAt = new Date();
+    submission.rejectedBy = null;
+    submission.rejectedAt = null;
+
+    await submission.save();
+
+    res.json({ message: 'Submission accepted', submission });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Reject a submission with remarks (acceptor, hod, admin, checker)
+router.put('/compliance/submissions/:id/reject', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const { remarks } = req.body;
+    if (!remarks || String(remarks).trim() === '') {
+      return res.status(400).json({ error: 'Remarks are required when rejecting' });
+    }
+
+    const submission = await ComplianceSubmission.findByPk(req.params.id);
+    if (!submission) return res.status(404).json({ error: 'Submission not found' });
+
+    submission.status = 'rejected';
+    submission.remarks = String(remarks).trim();
+    submission.reviewedBy = req.user ? (req.user.name || req.user.email) : 'admin';
+    submission.reviewedAt = new Date();
+    submission.rejectedBy = req.user ? (req.user.name || req.user.email) : 'admin';
+    submission.rejectedAt = new Date();
+    submission.acceptedBy = null;
+    submission.acceptedAt = null;
+
+    await submission.save();
+
+    res.json({ message: 'Submission rejected', submission });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Get submission summary for a contract/month (shows acceptance rate, pending count)
+router.get('/compliance/submissions/summary', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const { contractId, year, month, type } = req.query;
+    const whereClause = {};
+    if (contractId) whereClause.contractId = Number(contractId);
+    if (year) whereClause.year = Number(year);
+    if (month) whereClause.month = Number(month);
+    if (type) whereClause.type = type;
+
+    const submissions = await ComplianceSubmission.findAll({ where: whereClause });
+
+    const total = submissions.length;
+    const accepted = submissions.filter(s => s.status === 'accepted').length;
+    const rejected = submissions.filter(s => s.status === 'rejected').length;
+    const pending = submissions.filter(s => s.status === 'pending').length;
+    const resubmitted = submissions.filter(s => s.submissionCount > 1).length;
+
+    res.json({
+      total, accepted, rejected, pending, resubmitted,
+      allAccepted: total > 0 && pending === 0 && rejected === 0
     });
   } catch (e) {
     res.status(500).json({ error: e.message });

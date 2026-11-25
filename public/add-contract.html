@@ -124,7 +124,7 @@
               <input type="date" id="effectiveDate" name="effectiveDate" onchange="onContractDatesChange()">
             </div>
             <div class="form-group-clean">
-              <label for="endDate">Contract Expiration Date</label>
+              <label for="endDate">Contract End Date</label>
               <input type="date" id="endDate" name="endDate" onchange="onContractDatesChange()">
             </div>
             <div class="form-group-clean">
@@ -140,7 +140,7 @@
               </button>
             </div>
             <p style="font-size: 12px; color: #64748B; margin: 0 0 10px 0;">
-              Contract price, applicable GST, and total milestone valuation calculated dynamically based on effective start and expiration dates.
+              Contract price, applicable GST, and total milestone valuation calculated dynamically based on contract start and end dates.
             </p>
 
             <div style="overflow-x: auto; border: 1.5px solid #E2E8F0; border-radius: 8px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
@@ -150,6 +150,8 @@
                     <th style="padding: 10px 8px; width: 55px; text-align: center;">Sl. No.</th>
                     <th style="padding: 10px 12px; min-width: 260px; text-align: left;">Description of Item</th>
                     <th style="padding: 10px 8px; width: 110px; text-align: center;">Year</th>
+                    <th style="padding: 10px 8px; width: 135px; text-align: center;">Contract Start Date</th>
+                    <th style="padding: 10px 8px; width: 135px; text-align: center;">Contract End Date</th>
                     <th style="padding: 10px 12px; width: 180px; text-align: right;">Contract Price (INR)<br><span style="font-size: 10px; text-transform: none; color: #64748B; font-weight: 500;">(Excluding GST) in figures</span></th>
                     <th style="padding: 10px 8px; width: 85px; text-align: center;">GST %</th>
                     <th style="padding: 10px 12px; width: 165px; text-align: right;">Total Value of<br><span style="font-size: 10px; text-transform: none; color: #64748B; font-weight: 500;">Applicable GST</span></th>
@@ -400,6 +402,41 @@
       return '₹ ' + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function isLeapYear(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    }
+
+    function addDays(date, days) {
+      const d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function formatDateYMD(date) {
+      const d = new Date(date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function computeYearEnd(start) {
+      const candidate = addDays(start, 365);
+      let crossed = false;
+      const startYear = start.getFullYear();
+      const endYear = candidate.getFullYear();
+      for (let y = startYear; y <= endYear; y++) {
+        if (isLeapYear(y)) {
+          const feb29 = new Date(y, 1, 29);
+          if (feb29 > start && feb29 <= candidate) {
+            crossed = true;
+            break;
+          }
+        }
+      }
+      return addDays(start, crossed ? 366 : 365);
+    }
+
     function initDefaultMilestones(startDateStr, endDateStr) {
       const startEl = document.getElementById('effectiveDate');
       const endEl = document.getElementById('endDate');
@@ -408,35 +445,46 @@
 
       milestoneScheduleData = [];
 
+      const blankRow = {
+        sno: 1,
+        description: '',
+        year: '1',
+        startDate: '',
+        endDate: '',
+        priceExclGst: '',
+        gstPercent: 18.0,
+        gstValue: 0,
+        totalPriceInclGst: 0
+      };
+
       if (startVal && endVal) {
-        const startYear = new Date(startVal).getFullYear();
-        const endYear = new Date(endVal).getFullYear();
-        const sYear = isNaN(startYear) ? 2024 : startYear;
-        const eYear = isNaN(endYear) ? 2026 : Math.max(endYear, sYear);
-        let sno = 1;
-        for (let y = sYear; y <= eYear; y++) {
-          milestoneScheduleData.push({
-            sno: sno,
-            description: '',
-            year: `${sno} (${y})`,
-            priceExclGst: '',
-            gstPercent: 18.0,
-            gstValue: 0,
-            totalPriceInclGst: 0
-          });
-          sno++;
+        const start = new Date(startVal);
+        const end = new Date(endVal);
+        if (!isNaN(start) && !isNaN(end) && end >= start) {
+          let sno = 1;
+          let periodStart = new Date(start);
+          while (periodStart <= end) {
+            const periodEndRaw = computeYearEnd(periodStart);
+            const periodEnd = periodEndRaw > end ? new Date(end) : periodEndRaw;
+            milestoneScheduleData.push({
+              sno: sno,
+              description: '',
+              year: String(sno),
+              startDate: formatDateYMD(periodStart),
+              endDate: formatDateYMD(periodEnd),
+              priceExclGst: '',
+              gstPercent: 18.0,
+              gstValue: 0,
+              totalPriceInclGst: 0
+            });
+            sno++;
+            periodStart = addDays(periodEnd, 1);
+          }
+        } else {
+          milestoneScheduleData.push(blankRow);
         }
       } else {
-        // Initial blank row without pre-filled values
-        milestoneScheduleData.push({
-          sno: 1,
-          description: '',
-          year: '1',
-          priceExclGst: '',
-          gstPercent: 18.0,
-          gstValue: 0,
-          totalPriceInclGst: 0
-        });
+        milestoneScheduleData.push(blankRow);
       }
       renderMilestoneTable();
     }
@@ -446,30 +494,50 @@
       const end = document.getElementById('endDate')?.value;
       if (!start && !end) return;
 
-      const startYear = start ? new Date(start).getFullYear() : 2024;
-      const endYear = end ? new Date(end).getFullYear() : 2026;
-      const sYear = isNaN(startYear) ? 2024 : startYear;
-      const eYear = isNaN(endYear) ? 2026 : Math.max(endYear, sYear);
-      const yearsCount = Math.max(1, eYear - sYear + 1);
-
       const newMilestones = [];
 
-      for (let i = 0; i < yearsCount; i++) {
-        const yr = sYear + i;
-        const existing = milestoneScheduleData[i] || {};
-        const price = (existing.priceExclGst !== undefined && existing.priceExclGst !== null && existing.priceExclGst !== '') ? Number(existing.priceExclGst) : '';
-        const gstP = (existing.gstPercent !== undefined && existing.gstPercent !== null && existing.gstPercent !== '') ? Number(existing.gstPercent) : 18.0;
-        const gstVal = price !== '' ? (price * (gstP / 100)) : 0;
-        const total = price !== '' ? (price + gstVal) : 0;
+      if (start && end) {
+        const s = new Date(start);
+        const e = new Date(end);
+        if (!isNaN(s) && !isNaN(e) && e >= s) {
+          let sno = 1;
+          let periodStart = new Date(s);
+          while (periodStart <= e) {
+            const periodEndRaw = computeYearEnd(periodStart);
+            const periodEnd = periodEndRaw > e ? new Date(e) : periodEndRaw;
+            const existing = milestoneScheduleData[sno - 1] || {};
+            const price = (existing.priceExclGst !== undefined && existing.priceExclGst !== null && existing.priceExclGst !== '') ? Number(existing.priceExclGst) : '';
+            const gstP = (existing.gstPercent !== undefined && existing.gstPercent !== null && existing.gstPercent !== '') ? Number(existing.gstPercent) : 18.0;
+            const gstVal = price !== '' ? (price * (gstP / 100)) : 0;
+            const total = price !== '' ? (price + gstVal) : 0;
+            newMilestones.push({
+              sno: sno,
+              description: existing.description || '',
+              year: String(sno),
+              startDate: formatDateYMD(periodStart),
+              endDate: formatDateYMD(periodEnd),
+              priceExclGst: price,
+              gstPercent: gstP,
+              gstValue: Number(gstVal.toFixed(2)),
+              totalPriceInclGst: Number(total.toFixed(2))
+            });
+            sno++;
+            periodStart = addDays(periodEnd, 1);
+          }
+        }
+      }
 
+      if (newMilestones.length === 0) {
         newMilestones.push({
-          sno: i + 1,
-          description: existing.description || '',
-          year: `${i + 1} (${yr})`,
-          priceExclGst: price,
-          gstPercent: gstP,
-          gstValue: Number(gstVal.toFixed(2)),
-          totalPriceInclGst: Number(total.toFixed(2))
+          sno: 1,
+          description: '',
+          year: '1',
+          startDate: '',
+          endDate: '',
+          priceExclGst: '',
+          gstPercent: 18.0,
+          gstValue: 0,
+          totalPriceInclGst: 0
         });
       }
 
@@ -505,6 +573,12 @@
             <td style="padding: 6px 8px; text-align: center;">
               <input type="text" value="${escapeHtml(row.year || '')}" onchange="onMilestoneFieldChange(${idx}, 'year', this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 12px; text-align: center; font-weight: 600; color: #4937C7;">
             </td>
+            <td style="padding: 6px 8px; text-align: center; color: #475569; font-size: 12px;">
+              ${row.startDate || '—'}
+            </td>
+            <td style="padding: 6px 8px; text-align: center; color: #475569; font-size: 12px;">
+              ${row.endDate || '—'}
+            </td>
             <td style="padding: 6px 8px;">
               <input type="number" step="0.01" value="${priceDisplay}" placeholder="0.00" onchange="onMilestoneFieldChange(${idx}, 'priceExclGst', this.value)" oninput="onMilestoneFieldChange(${idx}, 'priceExclGst', this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 12.5px; text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #047857;">
             </td>
@@ -518,7 +592,9 @@
               ${row.totalPriceInclGst > 0 ? formatINR(row.totalPriceInclGst) : '—'}
             </td>
             <td style="padding: 6px 8px; text-align: center;">
-              <button type="button" onclick="removeMilestoneRow(${idx})" title="Remove row" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 700;">✕</button>
+              <button type="button" onclick="removeMilestoneRow(${idx})" title="Remove row" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 700;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
             </td>
           </tr>
         `;
@@ -590,9 +666,9 @@
 
         if (rows[idx]) {
           const cells = rows[idx].getElementsByTagName('td');
-          if (cells.length >= 7) {
-            cells[5].textContent = row.gstValue > 0 ? formatINR(row.gstValue) : '—';
-            cells[6].textContent = row.totalPriceInclGst > 0 ? formatINR(row.totalPriceInclGst) : '—';
+          if (cells.length >= 9) {
+            cells[7].textContent = row.gstValue > 0 ? formatINR(row.gstValue) : '—';
+            cells[8].textContent = row.totalPriceInclGst > 0 ? formatINR(row.totalPriceInclGst) : '—';
           }
         }
       });
@@ -609,17 +685,22 @@
 
     function addMilestoneRow() {
       const nextSno = milestoneScheduleData.length + 1;
-      const lastYear = milestoneScheduleData[milestoneScheduleData.length - 1];
-      let yrLabel = `${nextSno}`;
-      if (lastYear && lastYear.year) {
-        const m = lastYear.year.match(/\((\d{4})\)/);
-        if (m) yrLabel = `${nextSno} (${parseInt(m[1], 10) + 1})`;
+      let startDate = '';
+      let endDate = '';
+      const last = milestoneScheduleData[milestoneScheduleData.length - 1];
+      if (last && last.endDate) {
+        const pStart = addDays(last.endDate, 1);
+        const pEnd = computeYearEnd(pStart);
+        startDate = formatDateYMD(pStart);
+        endDate = formatDateYMD(pEnd);
       }
 
       milestoneScheduleData.push({
         sno: nextSno,
         description: '',
-        year: yrLabel,
+        year: String(nextSno),
+        startDate: startDate,
+        endDate: endDate,
         priceExclGst: '',
         gstPercent: 18.0,
         gstValue: 0,

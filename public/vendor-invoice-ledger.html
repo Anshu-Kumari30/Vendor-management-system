@@ -8,108 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    .dash-cal-shell {
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px;
-      box-shadow: var(--shadow-sm);
-      margin-bottom: 24px;
-    }
-    .dash-cal-months {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 20px;
-      margin-top: 14px;
-    }
-    .dash-cal-month-hd {
-      font-size: 13px;
-      font-weight: 700;
-      text-align: center;
-      color: var(--text-main);
-      margin-bottom: 10px;
-    }
-    .dash-cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-    }
-    .dash-cal-dow {
-      font-family: monospace;
-      font-size: 10px;
-      font-weight: 700;
-      text-align: center;
-      color: var(--muted);
-      padding-bottom: 4px;
-    }
-    .dash-cal-day {
-      aspect-ratio: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: monospace;
-      font-size: 11px;
-      border-radius: 4px;
-      border: 1px solid transparent;
-      background: none;
-      cursor: default;
-      color: var(--text-secondary);
-      padding: 0;
-    }
-    .dash-cal-day--pad { visibility: hidden; }
-    .dash-cal-day--open {
-      background: #EBFDF5;
-      color: #047857;
-      cursor: pointer;
-      font-weight: 600;
-      border: 1px solid #A7F3D0;
-    }
-    .dash-cal-day--open:hover {
-      background: #10B981;
-      color: #FFFFFF;
-    }
-    .dash-cal-day--locked {
-      color: #9CA3AF;
-      cursor: not-allowed;
-      background-image: repeating-linear-gradient(45deg, #F3F4F6 0 3px, transparent 3px 6px);
-      border: 1px solid #E5E7EB;
-    }
-    .dash-cal-day--done {
-      background: #F3F4F6;
-      color: #9CA3AF;
-      cursor: not-allowed;
-      text-decoration: line-through;
-    }
-    .dash-cal-day--start, .dash-cal-day--end {
-      background: var(--primary) !important;
-      color: #FFFFFF !important;
-      font-weight: 700 !important;
-    }
-    .dash-cal-day--inrange {
-      background: var(--primary-light) !important;
-      color: var(--primary) !important;
-      font-weight: 600 !important;
-    }
-    .dash-cal-legend {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .dash-cal-swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 6px;
-    }
-  </style>
 </head>
 <body>
   <header class="gov-app-header">
@@ -138,18 +36,38 @@
     <div class="section-inner" style="max-width: 1250px;">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; flex-wrap: wrap; gap: 16px;">
         <div>
-          <span class="label-badge" style="margin-bottom: 12px;">Invoice Ledger — Vendor Perspective</span>
-          <h2 style="margin-top: 8px;">Vendor Invoice Submission & Tracking</h2>
-          <p class="muted">Manage your invoices, payment terms, and invoice windows. All dates flow from the Invoice Details form.</p>
+          <span class="label-badge">Invoice Ledger — Year-Wise (Vendor Perspective)</span>
+          <h2 style="margin-top: 8px;">Year-Wise Invoice Submission & Tracking</h2>
+          <p class="muted">Invoices are raised year-wise against the contract tenure. One invoice per contract year. Submitted data is visible to Admin, HOD, Checker and Reviewer.</p>
         </div>
         <a href="/dashboard#invoices" class="btn-secondary">← Back to Dashboard</a>
       </div>
 
-      
-
       <div id="invoiceSuccessAlert" style="display: none; align-items: center; gap: 10px; padding: 12px 18px; background: #ECFDF5; border: 1px solid #10B981; border-radius: var(--radius-sm); color: #065F46; font-size: 13.5px; font-weight: 500; margin-bottom: 24px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
         <span id="invoiceSuccessAlertMsg">Invoice submitted successfully.</span>
+      </div>
+
+      <!-- Contract context bar -->
+      <div class="card" style="margin-bottom: 24px;">
+        <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); background: #FAFAFC;">
+          <span class="label-badge">Contract Reference</span>
+          <h3 style="margin: 4px 0 0; font-size: 15px;">Active Contract</h3>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; padding: 18px 22px;">
+          <div style="padding: 10px 0; border-right: 1px solid var(--border);">
+            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px;">Contract No.</span>
+            <span id="barContractNo" style="font-size: 15px; font-weight: 700; color: var(--text-main); font-family: monospace;">—</span>
+          </div>
+          <div style="padding: 10px 0; border-right: 1px solid var(--border);">
+            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px;">Contract Name</span>
+            <span id="barContractName" style="font-size: 15px; font-weight: 700; color: var(--text-main);">—</span>
+          </div>
+          <div style="padding: 10px 0;">
+            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px;">Tenure</span>
+            <span id="barContractTenure" style="font-size: 15px; font-weight: 700; color: var(--text-main); font-family: monospace;">—</span>
+          </div>
+        </div>
       </div>
 
       <!-- ==================== 1. INVOICES (First!) ==================== -->
@@ -157,7 +75,7 @@
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
           <div>
             <span class="label-badge">Invoices</span>
-            <h3 style="margin: 4px 0 0; font-size: 16px;">Submitted Invoices</h3>
+            <h3 style="margin: 4px 0 0; font-size: 16px;">Submitted Year-Wise Invoices</h3>
           </div>
           <span id="invoiceTableCount" style="background: var(--primary-light); color: var(--primary); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: var(--radius-full);">0 Records</span>
         </div>
@@ -166,132 +84,46 @@
             <thead>
               <tr>
                 <th style="width: 50px;">S. No</th>
+                <th>Contract Year</th>
+                <th style="width: 150px;">Year Period</th>
                 <th>Invoice No</th>
-                <th style="width: 120px;">Invoice Date</th>
-                <th>Selected Period</th>
-                <th>Invoice Period</th>
-                <th style="width: 140px;" class="num">Base Amount</th>
-                <th style="width: 130px;" class="num">Tax of Amount</th>
-                <th style="width: 140px;" class="num">Total Amount</th>
+                <th style="width: 130px;">Invoice Date</th>
+                <th style="width: 150px;" class="num">Taxable Value (Before GST)</th>
+                <th style="width: 130px;" class="num">GST Amount</th>
+                <th style="width: 160px;" class="num">Total Invoice Value</th>
                 <th style="width: 130px;">Status</th>
                 <th style="width: 110px;">Actions</th>
               </tr>
             </thead>
             <tbody id="invoiceBody">
-              <tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">No invoices submitted yet. Fill the invoice details form below to submit an invoice.</td></tr>
+              <tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">No year-wise invoices submitted yet. Fill the invoice details form below to submit an invoice for a contract year.</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- ==================== 2. PAYMENT TERMS (Second!) ==================== -->
-      <div class="card" style="margin-bottom: 28px; overflow: hidden; padding: 0;">
-        <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); background: #FAFAFC;">
-          <span class="label-badge">Payment Terms</span>
-          <h3 style="margin: 4px 0 0; font-size: 15px;">Contract Payment Terms</h3>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
-          <div style="padding: 18px 22px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
-            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px;">Payment Frequency</span>
-            <span id="ptFreqDisplay" style="font-size: 16px; font-weight: 700; color: var(--text-main);">Quarterly</span>
-          </div>
-          <div style="padding: 18px 22px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
-            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px;">GST Rate</span>
-            <span id="ptGstDisplay" style="font-size: 16px; font-weight: 700; color: var(--text-main);">18%</span>
-            <span style="display: block; font-size: 12px; color: var(--muted); margin-top: 2px;">Applied automatically to every invoice</span>
-          </div>
-          <div style="padding: 18px 22px; border-bottom: 1px solid var(--border);">
-            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px;">Current Quarterly Reference</span>
-            <span id="ptRefDisplay" style="font-size: 16px; font-weight: 700; color: var(--text-main);">₹ 0.00</span>
-            <span style="display: block; font-size: 12px; color: var(--muted); margin-top: 2px;">Approved quarterly baseline reference</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 3. INVOICE WINDOWS (Third!) ==================== -->
-      <div class="card" style="margin-bottom: 28px; overflow: hidden; padding: 0;">
-        <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); background: #FAFAFC;">
-          <span class="label-badge">Invoice Windows</span>
-          <h3 style="margin: 4px 0 0; font-size: 15px;">Invoice Windows by Period</h3>
-        </div>
-        <div class="table-wrapper" style="overflow-x: auto;">
-          <table class="modern-table" style="margin: 0;">
-            <thead>
-              <tr>
-                <th style="width: 25%;">Period</th>
-                <th style="width: 25%;">Technical</th>
-                <th style="width: 25%;">HR / IR</th>
-                <th style="width: 25%;">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td style="font-weight: 600; font-family: monospace;">Jan – Mar 2026</td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Submitted · Paid</span></td>
-              </tr>
-              <tr>
-                <td style="font-weight: 600; font-family: monospace;">Apr – Jun 2026</td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-amber" style="font-size: 11px;">Submitted · With Finance</span></td>
-              </tr>
-              <tr>
-                <td style="font-weight: 600; font-family: monospace;">Jul – Sep 2026</td>
-                <td><span class="pill" style="font-size: 11px; background: #FEF2F2; color: #DC2626; border: 1px solid rgba(220, 38, 38, 0.2);">Aug Pending</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill" style="font-size: 11px; background: #FEF2F2; color: #DC2626; border: 1px solid rgba(220, 38, 38, 0.2);">Clearance Pending</span></td>
-              </tr>
-              <tr>
-                <td style="font-weight: 600; font-family: monospace;">Oct – Dec 2026</td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Cleared</span></td>
-                <td><span class="pill pill-green" style="font-size: 11px;">Open for Submission</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- ==================== 4. SUBMIT INVOICE (Fourth!) ==================== -->
+      <!-- ==================== 2. SUBMIT INVOICE ==================== -->
       <div id="submitInvoiceSection" class="card" style="margin-bottom: 28px; overflow: hidden; padding: 0;">
         <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); background: #FAFAFC;">
           <span class="label-badge">Submit Invoice</span>
-          <h3 style="margin: 4px 0 0; font-size: 15px;">New Invoice Submission</h3>
-          <p class="muted" style="margin: 4px 0 0; font-size: 13px;">Dates for the selected period are displayed in the calendar below. All invoice dates flow from this form.</p>
+          <h3 style="margin: 4px 0 0; font-size: 15px;">New Year-Wise Invoice Submission</h3>
+          <p class="muted" style="margin: 4px 0 0; font-size: 13px;">Select a contract year, then enter the invoice details for that year.</p>
         </div>
-        
-        <div style="padding: 24px;">
-          <!-- Calendar of Selected Period -->
-          <div class="dash-cal-shell">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
-              <div style="font-size: 13.5px; font-weight: 700; color: var(--text-main);">
-                Calendar for Selected Period: <span id="dashCalPeriodHeading" style="font-family: monospace; color: var(--primary);">Oct – Dec 2026</span>
-              </div>
-              <div class="dash-cal-legend">
-                <span><i class="dash-cal-swatch" style="background: #EBFDF5; border: 1px solid #10B981;"></i>Open — click dates to select range</span>
-                <span><i class="dash-cal-swatch" style="background: #F3F4F6; border: 1px solid #D1D5DB;"></i>Locked — clearance pending</span>
-              </div>
-            </div>
-            <div class="dash-cal-months" id="dashCalMonths"></div>
-            <div id="dashCalWhy" style="font-size: 12.5px; color: var(--text-secondary); margin-top: 14px; padding: 10px 14px; background: #FAFAFC; border-radius: var(--radius-sm); border: 1px solid var(--border);"></div>
-          </div>
 
-          <!-- Complete User-Fillable Form -->
+        <div style="padding: 24px;">
           <form id="dashInvoiceDetailsForm" onsubmit="return false;">
-            
+
             <h4 style="font-size: 14px; font-weight: 700; margin: 20px 0 12px; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 8px;">1. Invoice Details</h4>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px;">
               <div class="form-group">
-                <label class="form-label">Selected Period <span class="required" style="color:#DC2626;">*</span></label>
-                <select id="dashInvSelectedPeriod" class="form-input" style="width: 100%; height: 42px;" required>
-                  <option value="">-- Select Period --</option>
-                  <option value="Oct - Dec 2026" selected>Oct – Dec 2026 (Open for submission)</option>
-                  <option value="Jul - Sep 2026">Jul – Sep 2026 (Clearance pending)</option>
-                  <option value="Apr - Jun 2026">Apr – Jun 2026 (Open for submission)</option>
-                  <option value="Jan - Mar 2026">Jan – Mar 2026 (Open for submission)</option>
+                <label class="form-label">Contract Year (Selected Period) <span class="required" style="color:#DC2626;">*</span></label>
+                <select id="dashInvSelectedPeriod" class="form-input" style="width: 100%; height: 42px;" required onchange="onSelectedYearChange()">
+                  <option value="">-- Select Contract Year --</option>
                 </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Year Period <span style="font-size: 11px; color: var(--muted); font-weight: normal;">(auto from contract)</span></label>
+                <input type="text" id="dashInvYearPeriod" class="form-input" readonly placeholder="Year start – end">
               </div>
               <div class="form-group">
                 <label class="form-label">Invoice No <span class="required" style="color:#DC2626;">*</span></label>
@@ -302,59 +134,21 @@
                 <input type="date" id="dashInvDate" class="form-input" required>
               </div>
               <div class="form-group">
-                <label class="form-label">Invoice Period <span class="required" style="color:#DC2626;">*</span></label>
-                <input type="text" id="dashInvPeriod" class="form-input" placeholder="Select dates above or type range" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Invoice Base Amount (₹) <span class="required" style="color:#DC2626;">*</span></label>
-                <input type="number" id="dashInvBase" class="form-input" step="0.01" min="0" placeholder="0.00" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Tax of Amount (₹) <span style="font-size: 11px; color: var(--muted); font-weight: normal;">(Auto-calculated)</span></label>
-                <input type="text" id="dashInvTax" class="form-input" readonly placeholder="₹ 0.00" value="₹ 0.00">
-              </div>
-            </div>
-
-            <h4 style="font-size: 14px; font-weight: 700; margin: 20px 0 12px; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 8px;">2. Payment Terms & Compliance</h4>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px;">
-              <div class="form-group">
-                <label class="form-label">Payment Frequency</label>
-                <select id="dashPtFrequency" class="form-input" style="width: 100%; height: 42px;">
-                  <option value="Quarterly" selected>Quarterly</option>
-                  <option value="Monthly">Monthly</option>
-                  <option value="Half-Yearly">Half-Yearly</option>
-                  <option value="Yearly">Yearly</option>
-                </select>
+                <label class="form-label">Taxable Value (₹, Before GST) <span class="required" style="color:#DC2626;">*</span></label>
+                <input type="number" id="dashInvBase" class="form-input" step="0.01" min="0" placeholder="0.00" required oninput="recalcDashAmounts()">
               </div>
               <div class="form-group">
                 <label class="form-label">GST Rate (%)</label>
-                <input type="number" id="dashPtGstRate" class="form-input" step="0.01" min="0" max="100" placeholder="18.00" value="18">
+                <input type="number" id="dashPtGstRate" class="form-input" step="0.01" min="0" max="100" placeholder="18.00" value="18" oninput="recalcDashAmounts()">
               </div>
               <div class="form-group">
-                <label class="form-label">Current Quarterly Reference (₹)</label>
-                <input type="text" id="dashPtReference" class="form-input" placeholder="e.g. 15,83,121">
+                <label class="form-label">GST Amount (₹) <span style="font-size: 11px; color: var(--muted); font-weight: normal;">(Auto-calculated)</span></label>
+                <input type="text" id="dashInvTax" class="form-input" readonly placeholder="₹ 0.00" value="₹ 0.00">
               </div>
               <div class="form-group">
-                <label class="form-label">Technical Compliance</label>
-                <select id="dashWinTech" class="form-input" style="width: 100%; height: 42px;">
-                  <option value="Cleared" selected>Cleared</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Under Review">Under Review</option>
-                </select>
+                <label class="form-label">Total Invoice Value (Inclusive of GST) (₹)</label>
+                <input type="text" id="dashInvTotal" class="form-input" readonly placeholder="₹ 0.00" value="₹ 0.00">
               </div>
-              <div class="form-group">
-                <label class="form-label">HR / IR Clearance</label>
-                <select id="dashWinHrir" class="form-input" style="width: 100%; height: 42px;">
-                  <option value="Cleared" selected>Cleared</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Under Review">Under Review</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="background: #F8FAFC; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-              <span style="font-size: 13.5px; font-weight: 600; color: var(--text-secondary);">Total Invoice Value (Inclusive of GST)</span>
-              <span id="dashInvTotal" style="font-size: 18px; font-weight: 800; font-family: monospace; color: var(--primary);">₹ 0.00</span>
             </div>
 
             <div style="border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); padding: 16px; text-align: center; background: #FAFAFC; margin-bottom: 20px;">
@@ -363,7 +157,7 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 12px;">
-              <button type="button" id="dashInvSubmitBtn" class="btn-primary" style="padding: 10px 24px; font-size: 13.5px; font-weight: 600;">+ Add Invoice Details</button>
+              <button type="button" id="dashInvSubmitBtn" class="btn-primary" style="padding: 10px 24px; font-size: 13.5px; font-weight: 600;">+ Submit Year-Wise Invoice</button>
               <button type="button" id="dashInvResetBtn" class="btn-secondary" style="padding: 10px 18px; font-size: 13.5px;">Reset Form</button>
               <span id="dashInvMsg" style="font-size: 13px; font-weight: 500;"></span>
             </div>
@@ -377,196 +171,207 @@
     const token = localStorage.getItem('token');
     function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
 
-    const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const DOW = ['S','M','T','W','T','F','S'];
-
-    const PERIOD_MAP = {
-      'Oct - Dec 2026': {
-        label: 'Oct – Dec 2026',
-        months: [{y:2026,m:9},{y:2026,m:10},{y:2026,m:11}],
-        classify: function(){ return 'open'; },
-        defaultRange: '01 Oct 2026 – 31 Dec 2026',
-        status: 'open',
-        why: 'Window cleared: All months in Q3 (October, November, December 2026) have verified technical and statutory clearances.'
-      },
-      'Jul - Sep 2026': {
-        label: 'Jul – Sep 2026',
-        months: [{y:2026,m:6},{y:2026,m:7},{y:2026,m:8}],
-        classify: function(y, m){ return (m === 6) ? 'done' : 'locked'; },
-        defaultRange: '01 Jul 2026 – 30 Sep 2026',
-        status: 'locked',
-        why: 'August technical compliance review is currently in progress (thermal imaging inspection report under verification). September compliance is awaiting month end.'
-      },
-      'Apr - Jun 2026': {
-        label: 'Apr – Jun 2026',
-        months: [{y:2026,m:3},{y:2026,m:4},{y:2026,m:5}],
-        classify: function(){ return 'done'; },
-        defaultRange: '01 Apr 2026 – 30 Jun 2026',
-        status: 'submitted',
-        why: 'Invoice AGE/BDS/2026-27/Q2 submitted on 04 Jul 2026. Transmitted to SECI Finance for clearance.'
-      },
-      'Jan - Mar 2026': {
-        label: 'Jan – Mar 2026',
-        months: [{y:2026,m:0},{y:2026,m:1},{y:2026,m:2}],
-        classify: function(){ return 'done'; },
-        defaultRange: '01 Jan 2026 – 31 Mar 2026',
-        status: 'paid',
-        why: 'Invoice AGE/BDS/2026-27/Q1 paid on 12 Apr 2026. Final release without deductions.'
-      }
-    };
-
-    let calSelStart = null, calSelEnd = null;
-
     function pad2(n){ return n < 10 ? '0' + n : '' + n; }
     function ymd(y,m,d){ return y + '-' + pad2(m+1) + '-' + pad2(d); }
     function fmtIso(iso){
       const p = iso.split('-');
-      return p[2] + ' ' + MONTH_SHORT[parseInt(p[1],10)-1] + ' ' + p[0];
+      return p[2] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(p[1],10)-1] + ' ' + p[0];
+    }
+    function formatINR(num) {
+      if (num === null || num === undefined || isNaN(num)) return '₹ 0.00';
+      return '₹ ' + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
     }
 
-    function onDashCalDayClick(e){
-      const date = e.currentTarget.dataset.date;
-      if(!calSelStart || (calSelStart && calSelEnd)){ calSelStart = date; calSelEnd = null; }
-      else if(date < calSelStart){ calSelStart = date; calSelEnd = null; }
-      else { calSelEnd = date; }
-      paintDashCalRange();
-      updateDashInvPeriodFromCal();
+    function isLeapYear(y){ return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+    function addDays(date, days){ const d = new Date(date); d.setDate(d.getDate() + days); return d; }
+    function formatDateYMD(date){ const d = new Date(date); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+    function computeYearEnd(start){
+      const candidate = addDays(start, 365);
+      let crossed = false;
+      const startYear = start.getFullYear();
+      const endYear = candidate.getFullYear();
+      for (let y = startYear; y <= endYear; y++) {
+        if (isLeapYear(y)) {
+          const feb29 = new Date(y, 1, 29);
+          if (feb29 > start && feb29 <= candidate) { crossed = true; break; }
+        }
+      }
+      return addDays(start, crossed ? 366 : 365);
     }
 
-    function paintDashCalRange(){
-      const container = document.getElementById('dashCalMonths');
-      if(!container) return;
-      container.querySelectorAll('button.dash-cal-day').forEach(b => {
-        if(b.disabled) return;
-        b.classList.remove('dash-cal-day--start','dash-cal-day--end','dash-cal-day--inrange');
-        const dt = b.dataset.date;
-        if(calSelStart && calSelEnd && dt === calSelStart) b.classList.add('dash-cal-day--start');
-        else if(calSelStart && !calSelEnd && dt === calSelStart) b.classList.add('dash-cal-day--start');
-        else if(calSelEnd && dt === calSelEnd) b.classList.add('dash-cal-day--end');
-        else if(calSelStart && calSelEnd && dt > calSelStart && dt < calSelEnd) b.classList.add('dash-cal-day--inrange');
-      });
+    let contractYears = [];
+    let activeContract = null;
+
+    async function loadActiveContract(){
+      let fetched = [];
+      try {
+        if (token) {
+          const res = await fetch('/api/admin/contracts', { headers: { Authorization: 'Bearer ' + token } });
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) fetched = list;
+          }
+        }
+      } catch (err) {
+        console.warn('Contracts fetch fallback:', err.message);
+      }
+      try {
+        const localContracts = JSON.parse(localStorage.getItem('vms_submitted_contracts') || '[]');
+        if (Array.isArray(localContracts) && localContracts.length > 0) fetched = [...localContracts, ...fetched];
+      } catch (e) {}
+
+      if (fetched.length > 0) {
+        activeContract = fetched[0];
+      } else {
+        activeContract = {
+          id: 1,
+          contractNo: 'CNT-2026-SECI-001',
+          contractName: 'Comprehensive Annual O&M Contract',
+          effectiveDate: '2024-04-01',
+          endDate: '2034-03-31',
+          invoicingFrequency: 'Yearly',
+          contractValueYearWise: null
+        };
+      }
+
+      renderContractInfo();
+      generateContractYears();
+      renderYearDropdown();
+      const dashDateInput = document.getElementById('dashInvDate');
+      if (dashDateInput && !dashDateInput.value) dashDateInput.value = new Date().toISOString().split('T')[0];
+      recalcDashAmounts();
+      loadInvoices();
     }
 
-    function updateDashInvPeriodFromCal(){
-      const field = document.getElementById('dashInvPeriod');
-      if(!field) return;
-      if(calSelStart && calSelEnd){
-        field.value = fmtIso(calSelStart) + ' – ' + fmtIso(calSelEnd);
-      } else if(calSelStart){
-        field.value = fmtIso(calSelStart) + ' – select end date';
+    function renderContractInfo(){
+      if (!activeContract) return;
+      document.getElementById('barContractNo').textContent = activeContract.contractNo || 'CNT-DEFAULT';
+      document.getElementById('barContractName').textContent = activeContract.contractName || activeContract.projectName || 'Solar Project';
+      const sDate = activeContract.effectiveDate || '—';
+      const eDate = activeContract.endDate || '—';
+      document.getElementById('barContractTenure').textContent = sDate + ' to ' + eDate;
+    }
+
+    function generateContractYears(){
+      contractYears = [];
+      const sDateStr = activeContract.effectiveDate || '2024-04-01';
+      const eDateStr = activeContract.endDate || '2034-03-31';
+      const sDate = new Date(sDateStr);
+      const eDate = new Date(eDateStr);
+      if (isNaN(sDate) || isNaN(eDate) || eDate < sDate) return;
+
+      let nYears = 1;
+      try {
+        let ms = [];
+        if (typeof activeContract.contractValueYearWise === 'string') ms = JSON.parse(activeContract.contractValueYearWise);
+        else if (Array.isArray(activeContract.contractValueYearWise)) ms = activeContract.contractValueYearWise;
+        if (Array.isArray(ms) && ms.length > 0) nYears = ms.length;
+      } catch (e) {}
+      const computed = Math.max(1, eDate.getFullYear() - sDate.getFullYear() + 1);
+      if (!activeContract.contractValueYearWise) nYears = computed;
+
+      let periodStart = new Date(sDate);
+      for (let i = 0; i < nYears; i++) {
+        if (periodStart > eDate) break;
+        const rawEnd = computeYearEnd(periodStart);
+        const periodEnd = rawEnd > eDate ? new Date(eDate) : rawEnd;
+        contractYears.push({
+          sno: i + 1,
+          label: 'Year ' + (i + 1),
+          startDate: formatDateYMD(periodStart),
+          endDate: formatDateYMD(periodEnd)
+        });
+        periodStart = addDays(periodEnd, 1);
       }
     }
 
-    function renderDashCalendar(periodKey){
-      const container = document.getElementById('dashCalMonths');
-      const whyEl = document.getElementById('dashCalWhy');
-      const heading = document.getElementById('dashCalPeriodHeading');
-      if(!container) return;
-      const period = PERIOD_MAP[periodKey] || PERIOD_MAP['Oct - Dec 2026'];
-      container.innerHTML = '';
-      period.months.forEach(mo => {
-        const wrap = document.createElement('div');
-        const hd = document.createElement('div');
-        hd.className = 'dash-cal-month-hd';
-        hd.textContent = MONTH_NAMES[mo.m] + ' ' + mo.y;
-        wrap.appendChild(hd);
-        const grid = document.createElement('div');
-        grid.className = 'dash-cal-grid';
-        DOW.forEach(d => {
-          const dl = document.createElement('div');
-          dl.className = 'dash-cal-dow';
-          dl.textContent = d;
-          grid.appendChild(dl);
-        });
-        const first = new Date(mo.y, mo.m, 1);
-        const startPad = first.getDay();
-        const daysInMonth = new Date(mo.y, mo.m + 1, 0).getDate();
-        for(let i = 0; i < startPad; i++){
-          const pd = document.createElement('span');
-          pd.className = 'dash-cal-day dash-cal-day--pad';
-          grid.appendChild(pd);
-        }
-        for(let d = 1; d <= daysInMonth; d++){
-          const cls = period.classify(mo.y, mo.m, d);
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'dash-cal-day dash-cal-day--' + cls;
-          btn.textContent = d;
-          btn.dataset.date = ymd(mo.y, mo.m, d);
-          if(cls === 'open'){
-            btn.addEventListener('click', onDashCalDayClick);
-          } else {
-            btn.disabled = true;
-            btn.title = cls === 'done' ? 'Cleared / previously billed' : 'Not open yet — clearance pending';
-          }
-          grid.appendChild(btn);
-        }
-        wrap.appendChild(grid);
-        container.appendChild(wrap);
+    function renderYearDropdown(){
+      const sel = document.getElementById('dashInvSelectedPeriod');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">-- Select Contract Year --</option>';
+      contractYears.forEach((yr, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = yr.label + ' (' + yr.startDate + ' to ' + yr.endDate + ')';
+        opt.dataset.start = yr.startDate;
+        opt.dataset.end = yr.endDate;
+        sel.appendChild(opt);
       });
-      if(whyEl) whyEl.textContent = period.why;
-      if(heading) heading.textContent = period.label;
-      calSelStart = null; calSelEnd = null;
+    }
+
+    function onSelectedYearChange(){
+      const sel = document.getElementById('dashInvSelectedPeriod');
+      const periodInput = document.getElementById('dashInvYearPeriod');
+      if (!sel || !periodInput) return;
+      const idx = sel.value;
+      if (idx === '') {
+        periodInput.value = '';
+        return;
+      }
+      const yr = contractYears[parseInt(idx, 10)];
+      if (yr) {
+        periodInput.value = yr.startDate + ' to ' + yr.endDate;
+      }
     }
 
     function recalcDashAmounts(){
       const baseInput = document.getElementById('dashInvBase');
       const taxInput = document.getElementById('dashInvTax');
-      const totalEl = document.getElementById('dashInvTotal');
-      if(!baseInput) return;
+      const totalInput = document.getElementById('dashInvTotal');
+      if (!baseInput) return;
       const base = parseFloat(baseInput.value) || 0;
       const gstRateInput = document.getElementById('dashPtGstRate');
       const rate = gstRateInput ? (parseFloat(gstRateInput.value) || 18) : 18;
       const tax = Math.round(base * (rate / 100) * 100) / 100;
-      const ptGstDisplay = document.getElementById('ptGstDisplay');
-      if (ptGstDisplay) ptGstDisplay.textContent = rate + '%';
       const total = base + tax;
-      if(taxInput) taxInput.value = '₹ ' + tax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if(totalEl) totalEl.textContent = '₹ ' + total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (taxInput) taxInput.value = formatINR(tax);
+      if (totalInput) totalInput.value = formatINR(total);
     }
 
     let globalInvoices = [];
-
     const DEFAULT_INVOICES = [];
 
     function renderInvoicesTableUI(){
       const invoiceBody = document.getElementById('invoiceBody');
       const countEl = document.getElementById('invoiceTableCount');
-      if(!invoiceBody) return;
-
+      if (!invoiceBody) return;
       const list = globalInvoices.length > 0 ? globalInvoices : DEFAULT_INVOICES;
-      
       if (!list || list.length === 0) {
-        invoiceBody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">No invoices submitted yet. Fill the invoice details form below to submit an invoice.</td></tr>';
+        invoiceBody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">No year-wise invoices submitted yet. Fill the invoice details form below to submit an invoice for a contract year.</td></tr>';
         if (countEl) countEl.textContent = '0 Records';
         return;
       }
-
       invoiceBody.innerHTML = list.map((inv, i) => {
         const base = parseFloat(inv.invoiceBaseAmount || inv.amount || 0);
         const tax = parseFloat(inv.taxAmount || (base * 0.18));
         const total = base + tax;
         const statusLabel = inv.status === 'paid' ? 'Paid' : (inv.status === 'approved' ? 'Approved' : (inv.status === 'rejected' ? 'Rejected' : 'Submitted · With Finance'));
-        const pillClass = inv.status === 'paid' ? 'pill-green' : (inv.status === 'approved' ? 'pill-green' : (inv.status === 'rejected' ? 'pill-amber' : 'pill-amber'));
-        
+        const pillClass = inv.status === 'paid' ? 'pill-green' : (inv.status === 'approved' ? 'pill-green' : 'pill-amber');
         return '<tr>' +
           '<td style="font-weight: 600; color: var(--muted);">' + (i + 1) + '</td>' +
+          '<td style="font-weight: 700; color: var(--text-main);">' + escapeHtml(inv.selectedPeriod || '-') + '</td>' +
+          '<td style="font-family: monospace; font-size: 12.5px; color: var(--text-secondary);">' + escapeHtml(inv.invoicePeriod || '-') + '</td>' +
           '<td style="font-weight: 700; font-family: monospace; color: var(--primary);">' + (inv.invoiceNo || '-') + '</td>' +
           '<td style="color: var(--text-secondary); font-family: monospace;">' + (inv.invoiceDate || inv.date || '-') + '</td>' +
-          '<td>' + (inv.selectedPeriod || '-') + '</td>' +
-          '<td style="font-family: monospace; font-size: 12.5px;">' + (inv.invoicePeriod || '-') + '</td>' +
-          '<td class="num" style="font-weight: 600; font-family: monospace;">₹ ' + base.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
-          '<td class="num" style="font-weight: 600; font-family: monospace;">₹ ' + tax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
-          '<td class="num" style="font-weight: 700; font-family: monospace; color: var(--text-main);">₹ ' + total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
+          '<td class="num" style="font-weight: 600; font-family: monospace;">' + formatINR(base) + '</td>' +
+          '<td class="num" style="font-weight: 600; font-family: monospace;">' + formatINR(tax) + '</td>' +
+          '<td class="num" style="font-weight: 700; font-family: monospace; color: var(--text-main);">' + formatINR(total) + '</td>' +
           '<td><span class="pill ' + pillClass + '" style="font-size: 11px;">' + statusLabel + '</span></td>' +
           '<td style="display: flex; gap: 6px;">' +
             '<button onclick="deleteInvoice(' + JSON.stringify(inv.id) + ')" class="btn-inspect" style="padding: 4px 8px; font-size: 11px; color: #DC2626; border-color: rgba(220,38,38,0.2);">Delete</button>' +
           '</td>' +
         '</tr>';
       }).join('');
-
-      if(countEl) countEl.textContent = list.length + ' Records';
+      if (countEl) countEl.textContent = list.length + ' Records';
     }
 
     async function loadInvoices(){
@@ -581,60 +386,15 @@
       }
     }
 
-    async function deleteInvoice(id) {
+    async function deleteInvoice(id){
       if (!confirm('Are you sure you want to delete this invoice?')) return;
       try {
         const res = await fetch(`/api/vendor/invoice-ledger/invoices/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
-        if (res.ok) {
-          loadInvoices();
-        } else {
-          alert('Cannot delete invoice that is not in pending status.');
-        }
+        if (res.ok) loadInvoices();
+        else alert('Cannot delete invoice that is not in pending status.');
       } catch (e) {
         alert('Network error: ' + e.message);
       }
-    }
-
-    // Form wiring
-    const dashSelectedPeriod = document.getElementById('dashInvSelectedPeriod');
-    if (dashSelectedPeriod) {
-      dashSelectedPeriod.addEventListener('change', function(){
-        const key = dashSelectedPeriod.value;
-        const period = PERIOD_MAP[key];
-        if (period) {
-          const pInput = document.getElementById('dashInvPeriod');
-          if (pInput) pInput.value = period.defaultRange;
-          renderDashCalendar(key);
-        }
-      });
-    }
-
-    const dashBaseInput = document.getElementById('dashInvBase');
-    if (dashBaseInput) {
-      dashBaseInput.addEventListener('input', recalcDashAmounts);
-    }
-    const dashGstInput = document.getElementById('dashPtGstRate');
-    if (dashGstInput) {
-      dashGstInput.addEventListener('input', recalcDashAmounts);
-    }
-    const dashFreqInput = document.getElementById('dashPtFrequency');
-    if (dashFreqInput) {
-      dashFreqInput.addEventListener('change', () => {
-        const ptFreqDisplay = document.getElementById('ptFreqDisplay');
-        if (ptFreqDisplay) ptFreqDisplay.textContent = dashFreqInput.value;
-      });
-    }
-    const dashRefInput = document.getElementById('dashPtReference');
-    if (dashRefInput) {
-      dashRefInput.addEventListener('input', () => {
-        const ptRefDisplay = document.getElementById('ptRefDisplay');
-        if (ptRefDisplay) ptRefDisplay.textContent = dashRefInput.value ? ('₹ ' + dashRefInput.value.replace(/^₹\s*/, '')) : '₹ 0.00';
-      });
-    }
-
-    const dashDateInput = document.getElementById('dashInvDate');
-    if (dashDateInput && !dashDateInput.value) {
-      dashDateInput.value = new Date().toISOString().split('T')[0];
     }
 
     const dashSubmitBtn = document.getElementById('dashInvSubmitBtn');
@@ -642,65 +402,62 @@
       dashSubmitBtn.addEventListener('click', async function(){
         const invNo = document.getElementById('dashInvNo');
         const invDate = document.getElementById('dashInvDate');
-        const invPeriod = document.getElementById('dashInvPeriod');
         const selPeriod = document.getElementById('dashInvSelectedPeriod');
+        const yearPeriod = document.getElementById('dashInvYearPeriod');
         const baseInput = document.getElementById('dashInvBase');
         const msg = document.getElementById('dashInvMsg');
         const alertBox = document.getElementById('invoiceSuccessAlert');
         const alertMsg = document.getElementById('invoiceSuccessAlertMsg');
 
-        if (!invNo || !invNo.value.trim()) {
-          if (msg) { msg.style.color = '#DC2626'; msg.textContent = 'Please enter an Invoice No.'; }
-          if (invNo) invNo.focus();
-          return;
-        }
-        if (!invDate || !invDate.value) {
-          if (msg) { msg.style.color = '#DC2626'; msg.textContent = 'Please choose an Invoice Date.'; }
-          return;
-        }
-        if (!invPeriod || !invPeriod.value.trim()) {
-          if (msg) { msg.style.color = '#DC2626'; msg.textContent = 'Please specify Invoice Period.'; }
-          return;
-        }
-
+        if (!invNo || !invNo.value.trim()) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Please enter an Invoice No.'; } if (invNo) invNo.focus(); return; }
+        if (!invDate || !invDate.value) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Please choose an Invoice Date.'; } return; }
+        if (!selPeriod || !selPeriod.value) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Please select a Contract Year.'; } return; }
+        if (!yearPeriod || !yearPeriod.value.trim()) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Year period is missing.'; } return; }
         const base = parseFloat(baseInput ? baseInput.value : 0) || 0;
-        if (base <= 0) {
-          if (msg) { msg.style.color = '#DC2626'; msg.textContent = 'Please enter a valid Base Amount.'; }
-          return;
-        }
+        if (base <= 0) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Please enter a valid Taxable Value.'; } return; }
 
-        const periodInfo = PERIOD_MAP[selPeriod.value];
-        if (periodInfo && periodInfo.status === 'locked') {
-          if (msg) {
-            msg.style.color = '#DC2626';
-            msg.textContent = 'Notice: Window has pending clearance. Clearance required prior to invoice submission.';
-          }
-          return;
-        }
+        const idx = parseInt(selPeriod.value, 10);
+        const yr = contractYears[idx];
+        if (!yr) { if (msg){ msg.style.color='#DC2626'; msg.textContent='Invalid contract year.'; } return; }
 
-        const tax = Math.round(base * 0.18 * 100) / 100;
+        const gstRateInput = document.getElementById('dashPtGstRate');
+        const rate = gstRateInput ? (parseFloat(gstRateInput.value) || 18) : 18;
+        const tax = Math.round(base * (rate / 100) * 100) / 100;
         const total = base + tax;
 
         const newInv = {
           id: 'inv-' + Date.now(),
           invoiceNo: invNo.value.trim(),
           invoiceDate: invDate.value,
-          selectedPeriod: periodInfo ? periodInfo.label : selPeriod.value,
-          invoicePeriod: invPeriod.value.trim(),
+          selectedPeriod: yr.label,
+          invoicePeriod: yr.startDate + ' to ' + yr.endDate,
           invoiceBaseAmount: base,
           taxAmount: tax,
           amount: total,
+          periodStart: yr.startDate,
+          periodEnd: yr.endDate,
           status: 'pending'
         };
 
+        const fileInput = document.getElementById('dashInvFile');
         try {
+          const formData = new FormData();
+          formData.append('invoiceNo', newInv.invoiceNo);
+          formData.append('amount', String(total));
+          formData.append('date', newInv.invoiceDate);
+          formData.append('selectedPeriod', newInv.selectedPeriod);
+          formData.append('invoiceDate', newInv.invoiceDate);
+          formData.append('invoicePeriod', newInv.invoicePeriod);
+          formData.append('invoiceBaseAmount', String(base));
+          formData.append('taxAmount', String(tax));
+          formData.append('periodStart', newInv.periodStart);
+          formData.append('periodEnd', newInv.periodEnd);
+          if (fileInput && fileInput.files && fileInput.files[0]) formData.append('file', fileInput.files[0]);
+
           const res = await fetch('/api/vendor/invoice-ledger/invoices', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + token
-            },
-            body: JSON.stringify(newInv)
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData
           });
           if (res.ok) {
             const data = await res.json();
@@ -710,23 +467,19 @@
           console.warn('Backend offline, saving locally in session:', err);
         }
 
-        if (globalInvoices.length === 0) {
-          globalInvoices = [...DEFAULT_INVOICES];
-        }
+        if (globalInvoices.length === 0) globalInvoices = [...DEFAULT_INVOICES];
         globalInvoices.unshift(newInv);
         renderInvoicesTableUI();
 
         if (alertBox && alertMsg) {
-          alertMsg.textContent = 'Invoice ' + newInv.invoiceNo + ' submitted successfully. Transmitted to SECI Finance for verification.';
+          alertMsg.textContent = 'Invoice ' + newInv.invoiceNo + ' submitted successfully for ' + newInv.selectedPeriod + '. Transmitted to SECI Finance for verification.';
           alertBox.style.display = 'flex';
         }
-
-        if (msg) {
-          msg.style.color = '#15803D';
-          msg.textContent = 'Submitted successfully!';
-        }
+        if (msg) { msg.style.color='#15803D'; msg.textContent='Submitted successfully!'; }
 
         invNo.value = '';
+        baseInput.value = '';
+        recalcDashAmounts();
         const table = document.getElementById('invoiceTable');
         if (table) table.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
@@ -738,24 +491,18 @@
         const invNo = document.getElementById('dashInvNo');
         const msg = document.getElementById('dashInvMsg');
         if (invNo) invNo.value = '';
+        const baseInput = document.getElementById('dashInvBase');
+        if (baseInput) baseInput.value = '';
         if (msg) msg.textContent = '';
-        if (dashSelectedPeriod) {
-          dashSelectedPeriod.value = 'Oct - Dec 2026';
-          const p = PERIOD_MAP['Oct - Dec 2026'];
-          const pInput = document.getElementById('dashInvPeriod');
-          if (pInput) pInput.value = p.defaultRange;
-          renderDashCalendar('Oct - Dec 2026');
-        }
-        if (dashBaseInput) {
-          dashBaseInput.value = '';
-          recalcDashAmounts();
-        }
+        const sel = document.getElementById('dashInvSelectedPeriod');
+        if (sel) sel.value = '';
+        const periodInput = document.getElementById('dashInvYearPeriod');
+        if (periodInput) periodInput.value = '';
+        recalcDashAmounts();
       });
     }
 
-    renderDashCalendar('Oct - Dec 2026');
-    recalcDashAmounts();
-    loadInvoices();
+    loadActiveContract();
   </script>
 </body>
 </html>

@@ -151,12 +151,12 @@ router.delete('/invoice-windows/:id', vendorOnly, async (req, res) => {
 
 // ==================== INVOICES ====================
 
-// Vendor sees only their invoices. SECI roles see every vendor submission.
+// Vendor sees only their invoices. SECI roles (and checker) see every vendor submission.
 router.get('/invoices', async (req, res) => {
   try {
     const where = {};
     if (req.user.role === 'vendor') where.vendorId = req.user.id;
-    else if (!isSeciRole(req.user)) return res.status(403).json({ error: 'Access denied' });
+    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
 
     const invoices = await Invoice.findAll({ where, order: [['createdAt', 'DESC']] });
     if (req.user.role === 'vendor') return res.json(invoices);

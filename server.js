@@ -13,6 +13,8 @@ require('./models/MonthlyComplianceRequirement');
 require('./models/CheckerTabs');
 require('./models/VendorTabs');
 require('./models/Department');
+require('./models/VendorContract');
+require('./models/ComplianceSubmission');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const vendorInvoiceLedgerRoutes = require('./routes/vendorInvoiceLedger');
@@ -59,6 +61,8 @@ app.get('/api/dashboard', require('./middleware/auth').verify_token, (req, res) 
     reviewer: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
     approver: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
     hod: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
+    acceptor: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
+    checker: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance'],
     admin: ['Projects', 'Contracts', 'Technical Review', 'HR / IR Clearance', 'Invoice Ledger', 'PBG & Insurance']
   };
   res.json({ role, tabs: tabs[role] || [], user: { name: req.user.name, email: req.user.email } });
@@ -80,6 +84,7 @@ app.get('/add-contract', (req, res) => res.sendFile(path.join(__dirname, 'public
 app.get('/add-document', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-document.html')));
 app.get('/technical-compliance', (req, res) => res.sendFile(path.join(__dirname, 'public', 'technical-compliance.html')));
 app.get('/hr-ir-clearance', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hr-ir-clearance.html')));
+app.get('/acceptor-compliance', (req, res) => res.sendFile(path.join(__dirname, 'public', 'acceptor-compliance.html')));
 app.get('/vendor/invoice-ledger', (req, res) => res.sendFile(path.join(__dirname, 'public', 'vendor-invoice-ledger.html')));
 app.get('/add-invoice', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-invoice.html')));
 
@@ -101,6 +106,10 @@ async function ensureSchema() {
   try {
     await ensureColumn('users', 'accessLevel', "accessLevel ENUM('view','edit','head') NOT NULL DEFAULT 'edit'");
     await sequelize.query("UPDATE users SET accessLevel = 'head' WHERE role = 'admin'");
+  } catch (_) {}
+
+  try {
+    await ensureColumn('user_departments', 'accessLevel', "accessLevel ENUM('no access','view','edit','head') NOT NULL DEFAULT 'no access'");
   } catch (_) {}
 
   const invoiceColumns = [
@@ -144,6 +153,11 @@ async function ensureSchema() {
     const MonthlyComplianceRequirement = require('./models/MonthlyComplianceRequirement');
     await MonthlyComplianceRequirement.sync();
     await ensureColumn('monthly_compliance_requirements', 'type', "type VARCHAR(32) NOT NULL DEFAULT 'technical'");
+  } catch (_) {}
+
+  try {
+    const ComplianceSubmission = require('./models/ComplianceSubmission');
+    await ComplianceSubmission.sync();
   } catch (_) {}
 }
 

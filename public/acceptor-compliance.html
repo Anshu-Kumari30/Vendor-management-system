@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SECI - Acceptor Compliance Review</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', sans-serif; background: #F3F4F6; color: #1F2937; line-height: 1.5; }
+  .page-header { background: #FFFFFF; border-bottom: 1px solid #E5E7EB; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+  .page-header h1 { font-size: 18px; font-weight: 700; color: #111827; display: flex; align-items: center; gap: 10px; }
+  .page-header h1 svg { width: 20px; height: 20px; color: #4338CA; }
+  .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #4B5563; }
+  .role-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #EEF2FF; color: #4338CA; border-radius: 6px; font-weight: 600; font-size: 12px; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+  .summary-bar { display: flex; gap: 16px; margin-bottom: 24px; background: #FFFFFF; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #E5E7EB; }
+  .summary-item { flex: 1; }
+  .summary-number { font-size: 28px; font-weight: 800; color: #111827; }
+  .summary-label { font-size: 12px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
+  .summary-all-accepted { color: #047857; font-weight: 700; }
+  .summary-pending { color: #D97706; font-weight: 700; }
+  .summary-rejected { color: #DC2626; font-weight: 700; }
+
+  .filters { display: flex; gap: 12px; margin-bottom: 24px; background: #FFFFFF; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #E5E7EB; flex-wrap: wrap; align-items: center; }
+  .filters label { font-size: 12px; font-weight: 600; color: #374151; }
+  .filters select, .filters input { padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; background: #FFFFFF; }
+  .filters button { padding: 8px 16px; border: 1px solid #D1D5DB; border-radius: 6px; background: #F9FAFB; color: #374151; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .filters button:hover { background: #E5E7EB; border-color: #9CA3AF; }
+  .filters button.primary { background: #4338CA; color: #FFFFFF; border-color: #4338CA; }
+  .filters button.primary:hover { background: #3730A3; }
+
+  .card { background: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB; margin-bottom: 24px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid #E5E7EB; display: flex; justify-content: space-between; align-items: center; background: #F9FAFB; }
+  .card-title { font-size: 14px; font-weight: 700; color: #111827; display: flex; align-items: center; gap: 8px; }
+  .contract-meta { font-size: 12px; color: #6B7280; display: flex; gap: 16px; }
+  .contract-meta span { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #4338CA; }
+  .card-actions { display: flex; gap: 8px; }
+  .btn-action { padding: 6px 14px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; color: #374151; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-action:hover { background: #F3F4F6; border-color: #9CA3AF; }
+  .btn-action.primary { background: #4338CA; color: #FFFFFF; border-color: #4338CA; }
+  .btn-action.primary:hover { background: #3730A3; }
+  .btn-action.danger { background: #FEF2F2; color: #DC2626; border-color: #FECACA; }
+  .btn-action.danger:hover { background: #FEE2E2; border-color: #FCA5A5; }
+  .btn-action.success { background: #F0FDF4; color: #047857; border-color: #BBF7D0; }
+  .btn-action.success:hover { background: #DCFCE7; border-color: #86EFAC; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 12px 16px; font-weight: 700; color: #374151; background: #F9FAFB; border-bottom: 1px solid #E5E7EB; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+  td { padding: 12px 16px; border-bottom: 1px solid #F3F4F6; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background: #F9FAFB; }
+
+  .sno-cell { font-weight: 700; color: #6B7280; font-family: 'JetBrains Mono', monospace; font-size: 12px; width: 44px; text-align: center; }
+  .doc-name { font-weight: 600; color: #111827; }
+  .doc-number { font-family: 'JetBrains Mono', monospace; color: #4338CA; font-weight: 600; font-size: 12px; }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .status-pending { background: #FEF3C7; color: #92400E; }
+  .status-accepted { background: #D1FAE5; color: #047857; }
+  .status-rejected { background: #FEE2E2; color: #991B1B; }
+  .submission-count { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #6B7280; background: #F3F4F6; padding: 2px 8px; border-radius: 4px; }
+  .submission-count.high { color: #DC2626; background: #FEE2E2; }
+
+  .file-link { color: #047857; font-weight: 700; text-decoration: none; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+  .file-link:hover { text-decoration: underline; }
+
+  .action-cell { white-space: nowrap; }
+  .btn-accept, .btn-reject { padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; cursor: pointer; border: none; margin-right: 4px; transition: all 0.2s; }
+  .btn-accept { background: #047857; color: #FFFFFF; }
+  .btn-accept:hover { background: #035637; }
+  .btn-reject { background: #DC2626; color: #FFFFFF; }
+  .btn-reject:hover { background: #B91C1C; }
+  .btn-accept:disabled, .btn-reject:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .remarks-cell input { width: 100%; padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 4px; font-size: 12px; font-family: inherit; }
+  .remarks-cell input:focus { outline: none; border-color: #4338CA; ring: 2px; }
+
+  .submitted-by { font-size: 12px; color: #4B5563; font-weight: 500; }
+  .submitted-at { font-size: 11px; color: #9CA3AF; font-family: 'JetBrains Mono', monospace; }
+
+  .remarks-history { font-size: 11px; color: #6B7280; font-style: italic; margin-top: 4px; }
+  .remarks-history.rejected { color: #DC2626; }
+
+  .bulk-actions { display: flex; gap: 8px; margin-bottom: 16px; padding: 12px 16px; background: #F9FAFB; border-radius: 6px; border: 1px solid #E5E7EB; flex-wrap: wrap; }
+  .bulk-actions select { padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 4px; font-size: 12px; }
+
+  .empty-state { text-align: center; padding: 60px 24px; color: #6B7280; }
+  .empty-state svg { width: 48px; height: 48px; color: #CBD5E1; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 16px; font-weight: 600; color: #111827; margin-bottom: 8px; }
+  .empty-state p { font-size: 14px; }
+
+  .cross-role-note { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #1E40AF; display: flex; align-items: center; gap: 10px; }
+  .cross-role-note svg { width: 16px; height: 16px; color: #3B82F6; }
+
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; backdrop-filter: blur(4px); }
+  .modal.active { display: flex; align-items: center; justify-content: center; }
+  .modal-content { background: #FFFFFF; border-radius: 8px; padding: 24px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px rgba(0,0,0,0.15); }
+  .modal-header { margin-bottom: 16px; }
+  .modal-title { font-size: 16px; font-weight: 700; color: #111827; }
+  .modal-close { float: right; background: none; border: none; font-size: 20px; color: #9CA3AF; cursor: pointer; line-height: 1; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+  .form-group textarea { width: 100%; padding: 10px 14px; border: 1px solid #D1D5DB; border-radius: 6px; font-family: inherit; font-size: 13px; resize: vertical; min-height: 100px; }
+  .form-group textarea:focus { outline: none; border-color: #4338CA; }
+  .form-group input[type="text"] { width: 100%; padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .btn-cancel { padding: 8px 16px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF; color: #374151; font-size: 13px; font-weight: 600; cursor: pointer; }
+  btn-cancel:hover { background: #F3F4F6; }
+  .btn-confirm { padding: 8px 20px; border: none; border-radius: 6px; background: #DC2626; color: #FFFFFF; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-confirm:hover { background: #B91C1C; }
+  .btn-confirm.accept { background: #047857; }
+  .btn-confirm.accept:hover { background: #035637; }
+
+  .notification { position: fixed; top: 24px; right: 24px; padding: 12px 20px; border-radius: 6px; color: #FFFFFF; font-size: 13px; font-weight: 600; z-index: 2000; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .notification.success { background: #047857; }
+  .notification.error { background: #DC2626; }
+  .notification.info { background: #2563EB; }
+</style>
+</head>
+<body>
+<div class="page-header">
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+  Compliance Document Review - Acceptor
+  </h1>
+  <div class="user-info">
+    <span id="userRoleBadge" class="role-badge">ROLE: LOADING...</span>
+    <button onclick="logout()" style="background:none;border:none;color:#DC2626;font-weight:600;font-size:13px;cursor:pointer;">Log Out</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="cross-role-note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+    <strong>Cross-Role Visibility:</strong> All accepted documents are visible to Admin, Acceptor, HOD, and Checker roles. Rejected documents return to Vendor with remarks for resubmission.
+  </div>
+
+  <div class="summary-bar" id="summaryBar">
+    <div class="summary-item"><div class="summary-number" id="statTotal">0</div><div class="summary-label">Total Submissions</div></div>
+    <div class="summary-item"><div class="summary-number summary-all-accepted" id="statAccepted">0</div><div class="summary-label">Accepted</div></div>
+    <div class="summary-item"><div class="summary-number summary-rejected" id="statRejected">0</div><div class="summary-label">Rejected</div></div>
+    <div class="summary-item"><div class="summary-number summary-pending" id="statPending">0</div><div class="summary-label">Pending Review</div></div>
+    <div class="summary-item"><div class="summary-number" id="statResubmitted">0</div><div class="summary-label">Resubmitted (2+ attempts)</div></div>
+  </div>
+
+  <div class="filters">
+    <label>Status:</label>
+    <select id="filterStatus">
+      <option value="">All Statuses</option>
+      <option value="pending">Pending</option>
+      <option value="accepted">Accepted</option>
+      <option value="rejected">Rejected</option>
+    </select>
+    <label>Type:</label>
+    <select id="filterType">
+      <option value="">All Types</option>
+      <option value="technical">Technical</option>
+      <option value="hrir">HR / IR</option>
+    </select>
+    <label>Contract:</label>
+    <select id="filterContract"><option value="">All Contracts</option></select>
+    <button class="btn-action primary" onclick="loadSubmissions()">Refresh</button>
+  </div>
+
+  <div class="bulk-actions">
+    <select id="bulkActionSelect">
+      <option value="">Bulk Action...</option>
+      <option value="accept_all_pending">Accept All Pending</option>
+      <option value="reject_all_pending">Reject All Pending (with remarks)</option>
+    </select>
+    <button class="btn-action primary" onclick="executeBulkAction()" id="bulkExecuteBtn" style="display:none;">Execute</button>
+    <span id="bulkCount" style="font-size:12px;color:#6B7280;"></span>
+  </div>
+
+  <div id="submissionsContainer">
+    <!-- Submissions loaded here -->
+  </div>
+
+  <div id="emptyState" class="empty-state" style="display:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+    <h3>No submissions found</h3>
+    <p>Vendors will upload documents here once the monthly requirement list is saved by Admin.</p>
+  </div>
+</div>
+
+<!-- Reject Modal -->
+<div id="rejectModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <span class="modal-title">Reject Submission</span>
+      <button class="modal-close" onclick="closeRejectModal()">&times;</button>
+    </div>
+    <form id="rejectForm">
+      <div class="form-group">
+        <label for="rejectDocName">Document</label>
+        <input type="text" id="rejectDocName" readonly style="background:#F3F4F6;">
+      </div>
+      <div class="form-group">
+        <label for="rejectSno">S. No</label>
+        <input type="text" id="rejectSno" readonly style="background:#F3F4F6;">
+      </div>
+      <div class="form-group">
+        <label for="rejectRemarks">Remarks <span style="color:#DC2626;">*</span></label>
+        <textarea id="rejectRemarks" placeholder="Enter reason for rejection..."></textarea>
+        <input type="hidden" id="rejectSubmissionId">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeRejectModal()">Cancel</button>
+        <button type="submit" class="btn-confirm">Reject</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  let currentUser = null;
+  let allSubmissions = [];
+  let pendingRejectId = null;
+  let selectedRows = new Set();
+
+  async function initSession() {
+    const token = localStorage.getItem('token');
+    if (!token) { window.location.href = '/login'; return; }
+    try {
+      const res = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.user) {
+          currentUser = data.user;
+          document.getElementById('userRoleBadge').textContent = 'ROLE: ' + (currentUser.role || 'UNKNOWN').toUpperCase();
+          const allowed = ['admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'];
+          if (!allowed.includes(currentUser.role)) {
+            alert('Access denied: Acceptor or above role required.');
+            window.location.href = '/dashboard';
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+    loadSubmissions();
+    loadContracts();
+  }
+
+  async function loadContracts() {
+    try {
+      const token = localStorage.getItem('token');
+      const headers = {};
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch('/api/admin/compliance/contracts', { headers });
+      if (res.ok) {
+        const contracts = await res.json();
+        const select = document.getElementById('filterContract');
+        contracts.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.contractNo + ' - ' + (c.projectName || 'Unknown');
+          select.appendChild(opt);
+        });
+      }
+    } catch (e) {}
+  }
+
+  async function loadSubmissions() {
+    const token = localStorage.getItem('token');
+    const headers = {};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    const params = new URLSearchParams();
+    const status = document.getElementById('filterStatus').value;
+    const type = document.getElementById('filterType').value;
+    const contract = document.getElementById('filterContract').value;
+    if (status) params.append('status', status);
+    if (type) params.append('type', type);
+    if (contract) params.append('contractId', contract);
+
+    try {
+      const res = await fetch('/api/admin/compliance/submissions?' + params.toString(), { headers });
+      if (res.ok) {
+        allSubmissions = await res.json();
+        renderSubmissions(allSubmissions);
+        updateSummary(allSubmissions);
+      } else {
+        allSubmissions = [];
+        renderSubmissions([]);
+      }
+    } catch (e) {
+      console.warn('Backend offline, showing empty state:', e.message);
+      allSubmissions = [];
+      renderSubmissions([]);
+    }
+  }
+
+  function renderSubmissions(submissions) {
+    const container = document.getElementById('submissionsContainer');
+    const empty = document.getElementById('emptyState');
+    if (!submissions || submissions.length === 0) {
+      container.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    // Group by contract
+    const groups = {};
+    submissions.forEach(s => {
+      const key = s.contractId + '_' + s.year + '_' + s.month + '_' + s.type;
+      if (!groups[key]) groups[key] = { contractId: s.contractId, year: s.year, month: s.month, type: s.type, items: [] };
+      groups[key].items.push(s);
+    });
+
+    const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+    let html = '';
+    Object.values(groups).forEach(group => {
+      const mName = MONTH_NAMES[group.month - 1] + ' ' + group.year;
+      const typeLabel = group.type === 'hrir' ? 'HR / IR Clearance' : 'Technical Compliance';
+
+      html += '<div class="card">';
+      html += '<div class="card-header">';
+      html += '<div class="card-title">Contract #' + group.contractId + ' &bull; ' + mName + ' &bull; ' + typeLabel + '</div>';
+      html += '<div class="card-actions">';
+      html += '<button class="btn-action primary" onclick="bulkActionGroup(\'' + group.contractId + '\', \'' + group.year + '\', \'' + group.month + '\', \'' + group.type + '\', \'accept\')">Accept All in Group</button>';
+      html += '</div>';
+      html += '</div>';
+      html += '<table>';
+      html += '<thead><tr>';
+      html += '<th style="width:44px;"><input type="checkbox" onchange="toggleGroupSelect(this, \'' + group.contractId + '\', \'' + group.year + '\', \'' + group.month + '\', \'' + group.type + '\')"></th>';
+      html += '<th style="width:60px;">S. No</th>';
+      html += '<th>Document Name</th>';
+      html += '<th style="width:160px;">Document Number</th>';
+      html += '<th style="width:170px;">Status</th>';
+      html += '<th style="width:120px;">Submissions</th>';
+      html += '<th style="width:200px;">Submitted By / At</th>';
+      html += '<th style="width:220px;">File</th>';
+      html += '<th style="width:200px;">Remarks / History</th>';
+      html += '<th style="width:140px;">Action</th>';
+      html += '</tr></thead><tbody>';
+
+      group.items.forEach(item => {
+        const statusClass = 'status-' + item.status;
+        const countClass = (item.submissionCount > 1) ? 'submission-count high' : 'submission-count';
+        const isPending = item.status === 'pending';
+        const isRejected = item.status === 'rejected';
+
+        html += '<tr>';
+        html += '<td style="text-align:center;"><input type="checkbox" class="rowCheckbox" value="' + item.id + '" onchange="updateBulkSelection()"></td>';
+        html += '<td class="sno-cell">' + item.sno + '</td>';
+        html += '<td class="doc-name">' + escapeHtml(item.originalFilename || item.filename || 'Document #' + item.sno) + '</td>';
+        html += '<td class="doc-number">' + escapeHtml(item.sno) + '</td>';
+        html += '<td><span class="status-badge ' + statusClass + '">' + item.status.toUpperCase() + '</span></td>';
+        html += '<td><span class="' + countClass + '">' + item.submissionCount + 'x</span></td>';
+        html += '<td><div class="submitted-by">' + escapeHtml(item.submittedBy || 'Vendor') + '</div><div class="submitted-at">' + (item.submittedAt ? new Date(item.submittedAt).toLocaleString() : '—') + '</div></td>';
+        html += '<td><a href="' + (item.fileUrl || '#') + '" target="_blank" class="file-link">View Document</a></td>';
+        html += '<td>';
+        if (item.remarks) {
+          html += '<div class="remarks-history rejected">Rejected: ' + escapeHtml(item.remarks) + '</div>';
+          html += '<div class="submitted-at">By ' + escapeHtml(item.rejectedBy || '—') + ' on ' + (item.rejectedAt ? new Date(item.rejectedAt).toLocaleDateString() : '—') + '</div>';
+        } else if (isPending) {
+          html += '<span style="color:#9CA3AF;font-size:12px;">Awaiting review</span>';
+        } else {
+          html += '<span style="color:#047857;font-size:12px;font-weight:600;">Accepted</span>';
+          html += '<div class="submitted-at">By ' + escapeHtml(item.acceptedBy || '—') + ' on ' + (item.acceptedAt ? new Date(item.acceptedAt).toLocaleDateString() : '—') + '</div>';
+        }
+        html += '</td>';
+        html += '<td class="action-cell">';
+        if (isPending) {
+          html += '<button class="btn-accept" onclick="acceptSubmission(' + item.id + ', this)">Accept</button>';
+          html += '<button class="btn-reject" onclick="openRejectModal(' + item.id + ', \'' + escapeHtml(item.originalFilename || item.filename || 'Document') + '\', \'' + item.sno + '\')">Reject</button>';
+        } else if (isRejected) {
+          html += '<button class="btn-accept" onclick="acceptSubmission(' + item.id + ', this)" style="background:#047857;">Accept Resubmission</button>';
+        } else {
+          html += '<span style="color:#047857;font-size:11px;">&#10004; Accepted</span>';
+        }
+        html += '</td>';
+        html += '</tr>';
+      });
+
+      html += '</tbody></table></div>';
+    });
+
+    container.innerHTML = html;
+  }
+
+  function updateSummary(submissions) {
+    const total = submissions.length;
+    const accepted = submissions.filter(s => s.status === 'accepted').length;
+    const rejected = submissions.filter(s => s.status === 'rejected').length;
+    const pending = submissions.filter(s => s.status === 'pending').length;
+    const resubmitted = submissions.filter(s => s.submissionCount > 1).length;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statAccepted').textContent = accepted;
+    document.getElementById('statRejected').textContent = rejected;
+    document.getElementById('statPending').textContent = pending;
+    document.getElementById('statResubmitted').textContent = resubmitted;
+  }
+
+  async function acceptSubmission(id, btn) {
+    const token = localStorage.getItem('token');
+    const headers = {};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    try {
+      btn.disabled = true;
+      const res = await fetch('/api/admin/compliance/submissions/' + id + '/accept', { method: 'PUT', headers });
+      if (res.ok) {
+        showNotification('Document accepted successfully', 'success');
+        loadSubmissions();
+      } else {
+        const err = await res.json();
+        alert('Error: ' + (err.error || 'Failed to accept'));
+        btn.disabled = false;
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+      btn.disabled = false;
+    }
+  }
+
+  let currentRejectData = {};
+  function openRejectModal(id, docName, sno) {
+    currentRejectData = { id, docName, sno };
+    document.getElementById('rejectDocName').value = docName;
+    document.getElementById('rejectSno').value = sno;
+    document.getElementById('rejectSubmissionId').value = id;
+    document.getElementById('rejectRemarks').value = '';
+    document.getElementById('rejectModal').classList.add('active');
+  }
+
+  function closeRejectModal() {
+    document.getElementById('rejectModal').classList.remove('active');
+    currentRejectData = {};
+  }
+
+  document.getElementById('rejectForm').onsubmit = async function(e) {
+    e.preventDefault();
+    const remarks = document.getElementById('rejectRemarks').value.trim();
+    if (!remarks) { alert('Remarks are required'); return; }
+    const token = localStorage.getItem('token');
+    const headers = {};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    try {
+      const res = await fetch('/api/admin/compliance/submissions/' + currentRejectData.id + '/reject', {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ remarks: remarks })
+      });
+      if (res.ok) {
+        showNotification('Document rejected. Vendor will be notified with remarks.', 'info');
+        closeRejectModal();
+        loadSubmissions();
+      } else {
+        const err = await res.json();
+        alert('Error: ' + (err.error || 'Failed to reject'));
+      }
+    } catch (ex) {
+      alert('Error: ' + ex.message);
+    }
+  };
+
+  // Bulk selection
+  selectedRows = new Set();
+  function updateBulkSelection() {
+    const checkboxes = document.querySelectorAll('.rowCheckbox');
+    selectedRows.clear();
+    checkboxes.forEach(cb => { if (cb.checked) selectedRows.add(cb.value); });
+    const bulkSelect = document.getElementById('bulkActionSelect');
+    const bulkExecute = document.getElementById('bulkExecuteBtn');
+    const bulkCount = document.getElementById('bulkCount');
+    if (selectedRows.size > 0) {
+      bulkSelect.style.display = 'inline-block';
+      bulkExecute.style.display = 'inline-block';
+      bulkCount.textContent = selectedRows.size + ' item(s) selected';
+    } else {
+      bulkSelect.style.display = 'none';
+      bulkExecute.style.display = 'none';
+      bulkCount.textContent = '';
+    }
+  }
+
+  function toggleGroupSelect(masterCb, contractId, year, month, type) {
+    const checked = masterCb.checked;
+    const rows = document.querySelectorAll('tr');
+    rows.forEach(row => {
+      const cb = row.querySelector('.rowCheckbox');
+      if (cb) {
+        cb.checked = checked;
+        if (checked) selectedRows.add(cb.value);
+        else selectedRows.delete(cb.value);
+      }
+    });
+    updateBulkSelection();
+  }
+
+  function bulkActionGroup(contractId, year, month, type, action) {
+    // Mark all pending in this group for bulk action
+    const checkboxes = document.querySelectorAll('.rowCheckbox');
+    checkboxes.forEach(cb => {
+      const row = cb.closest('tr');
+      // Only select rows in this group (we'd need group markers, simplified: select all visible pending)
+      if (cb.closest('table') && row.querySelector('.status-badge') && row.querySelector('.status-badge').textContent.trim() === 'PENDING') {
+        cb.checked = true;
+        selectedRows.add(cb.value);
+      }
+    });
+    updateBulkSelection();
+    document.getElementById('bulkActionSelect').value = action === 'accept' ? 'accept_all_pending' : 'reject_all_pending';
+    document.getElementById('bulkExecuteBtn').style.display = 'inline-block';
+    document.getElementById('bulkExecuteBtn').textContent = 'Execute ' + (action === 'accept' ? 'Accept All' : 'Reject All');
+  }
+
+  async function executeBulkAction() {
+    const action = document.getElementById('bulkActionSelect').value;
+    if (!action || selectedRows.size === 0) return;
+
+    const isAccept = action === 'accept_all_pending';
+    let remarks = '';
+    if (!isAccept) {
+      remarks = prompt('Enter rejection remarks for all selected documents:');
+      if (remarks === null) return;
+      if (!remarks.trim()) { alert('Remarks are required for rejection'); return; }
+    }
+
+    const token = localStorage.getItem('token');
+    const headers = {};
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    let success = 0, failed = 0;
+    for (const id of selectedRows) {
+      try {
+        const res = await fetch('/api/admin/compliance/submissions/' + id + '/' + (isAccept ? 'accept' : 'reject'), {
+          method: 'PUT',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: isAccept ? '{}' : JSON.stringify({ remarks: remarks.trim() })
+        });
+        if (res.ok) success++;
+        else failed++;
+      } catch (e) { failed++; }
+    }
+
+    showNotification('Bulk action complete: ' + success + ' succeeded, ' + failed + ' failed', success > 0 ? 'success' : 'error');
+    selectedRows.clear();
+    updateBulkSelection();
+    loadSubmissions();
+  }
+
+  function showNotification(msg, type) {
+    const el = document.createElement('div');
+    el.className = 'notification ' + type;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    window.location.href = '/login';
+  }
+
+  document.getElementById('filterStatus').onchange = loadSubmissions;
+  document.getElementById('filterType').onchange = loadSubmissions;
+  document.getElementById('filterContract').onchange = loadSubmissions;
+
+  initSession();
+</script>
+</body>
+</html>

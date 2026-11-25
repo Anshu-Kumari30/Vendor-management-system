@@ -37,7 +37,7 @@
       <div style="margin-bottom: 32px;">
         <span class="label-badge" style="margin-bottom: 12px;">Security & Provisioning</span>
         <h2 style="margin-top: 8px;">User Access & Role Management</h2>
-        <p class="muted">Provision user credentials with unique UUIDs, modify active status, and assign departmental role permissions.</p>
+        <p class="muted">Provision user credentials, modify active status, assign departmental role permissions, and map contracts to vendors.</p>
       </div>
 
       <!-- Create User Card -->
@@ -47,13 +47,6 @@
         </div>
         <form id="createUserForm" onsubmit="createUser(event)">
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <label for="uuid" style="margin-bottom: 0;">User UUID</label>
-                <button type="button" onclick="generateUUID('uuid')" style="background: none; border: none; color: var(--primary); font-size: 12px; font-weight: 600; cursor: pointer;">↻ New UUID</button>
-              </div>
-              <input type="text" id="uuid" name="uuid" placeholder="e.g. 3f28c3e1-6d6a-4b0a-9ce6-1c204c81f5d3" style="font-family: monospace;" required>
-            </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label for="username">Username</label>
               <input type="text" id="username" name="username" placeholder="e.g. dev_lead" required>
@@ -80,6 +73,14 @@
                 <option value="admin">Admin</option>
               </select>
             </div>
+            <!-- Contract assignment for vendors (shown when Vendor role selected) -->
+            <div id="vendorContractsGroup" style="grid-column: 1 / -1; display: none; margin-top: 8px;">
+              <label for="vendorContracts" style="display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600;">Assigned Contracts (Vendor Only)</label>
+              <select id="vendorContracts" name="contracts" multiple size="4" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+                <option value="">Loading contracts...</option>
+              </select>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 6px;">Hold Ctrl/Cmd to select multiple contracts. Only assigned contracts will be visible to this vendor.</p>
+            </div>
             <div style="display: flex; align-items: flex-end; grid-column: 1 / -1;">
               <button type="submit" class="btn-primary" style="height: 48px; min-width: 200px;">Create User ↗</button>
             </div>
@@ -89,7 +90,7 @@
       </div>
 
       <!-- Users Table Card -->
-      <div class="card">
+      <div class="card" style="margin-bottom: 40px;">
         <div class="tab-header">
           <div>
             <h3>System Accounts</h3>
@@ -99,10 +100,93 @@
         <div class="table-wrapper">
           <table id="usersTable">
             <thead>
-              <tr><th>UUID</th><th>Username</th><th>Work Email</th><th>Assigned Role</th><th>Status</th><th>Access Control</th></tr>
+              <tr><th>Username</th><th>Work Email</th><th>Assigned Role</th><th>Status</th><th>Access Control</th></tr>
             </thead>
             <tbody id="usersBody">
-              <tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 32px;">Loading accounts...</td></tr>
+              <tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 32px;">Loading accounts...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- User-Department Mapping Card -->
+      <div class="card" style="margin-bottom: 40px;">
+        <div class="tab-header">
+          <div>
+            <h3>User-Department Mapping</h3>
+            <p class="muted" style="font-size: 14px;">Assign departments to users with access level: No Access, View, Edit, or Head.</p>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 24px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="mapUser">Select User</label>
+            <select id="mapUser" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+              <option value="">Loading users...</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="mapDept">Select Department</label>
+            <select id="mapDept" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+              <option value="">Loading departments...</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="mapAccess">Access Level</label>
+            <select id="mapAccess" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+              <option value="no access">No Access</option>
+              <option value="view">View</option>
+              <option value="edit">Edit</option>
+              <option value="head">Head</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <button type="button" onclick="addDeptMapping()" class="btn-primary" style="height: 48px; min-width: 200px;">Add Mapping ↗</button>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table id="deptMappingsTable">
+            <thead>
+              <tr><th>User</th><th>Department</th><th>Access Level</th><th>Action</th></tr>
+            </thead>
+            <tbody id="deptMappingsBody">
+              <tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 32px;">Loading mappings...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- User-Contract Mapping Card -->
+      <div class="card">
+        <div class="tab-header">
+          <div>
+            <h3>User-Contract Mapping</h3>
+            <p class="muted" style="font-size: 14px;">Assign contracts to vendors. Only mapped contracts are visible to each vendor.</p>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 24px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="vcVendor">Select Vendor</label>
+            <select id="vcVendor" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+              <option value="">Loading vendors...</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="vcContract">Select Contract</label>
+            <select id="vcContract" style="width: 100%; padding: 10px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text-main); border-radius: var(--radius-sm); outline: none;">
+              <option value="">Loading contracts...</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <button type="button" onclick="addContractMapping()" class="btn-primary" style="height: 48px; min-width: 200px;">Assign Contract ↗</button>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table id="vendorContractsTable">
+            <thead>
+              <tr><th>Vendor</th><th>Contract No.</th><th>Contract Name</th><th>Action</th></tr>
+            </thead>
+            <tbody id="vendorContractsBody">
+              <tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 32px;">Loading mappings...</td></tr>
             </tbody>
           </table>
         </div>
@@ -116,9 +200,18 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (!document.getElementById('uuid').value) {
-        generateUUID('uuid');
-      }
+      const roleSelect = document.getElementById('userRole');
+      const vendorGroup = document.getElementById('vendorContractsGroup');
+      roleSelect.addEventListener('change', () => {
+        if (roleSelect.value === 'vendor') {
+          vendorGroup.style.display = 'block';
+          loadContractsForVendor();
+        } else {
+          vendorGroup.style.display = 'none';
+        }
+      });
+      loadDeptDropdowns();
+      loadVendorContractDropdowns();
     });
 
     async function createUser(e) {
@@ -132,12 +225,15 @@
         msg.textContent = 'Passwords do not match';
         return;
       }
+      const role = document.getElementById('userRole').value;
+      const contractsSelect = document.getElementById('vendorContracts');
+      const contracts = role === 'vendor' ? Array.from(contractsSelect.selectedOptions).map(o => o.value).filter(Boolean) : [];
       const data = {
-        uuid: document.getElementById('uuid').value.trim() || undefined,
         username: document.getElementById('username').value.trim(),
         email: document.getElementById('email').value.trim(),
         password: pw,
-        role: document.getElementById('userRole').value
+        role: role,
+        contracts: contracts
       };
       try {
         const token = localStorage.getItem('token');
@@ -149,10 +245,11 @@
         const result = await res.json();
         if (res.ok) {
           msg.style.color = '#15803D';
-          msg.textContent = 'User provisioned successfully! UUID: ' + result.user.uuid;
+          msg.textContent = 'User provisioned successfully!';
           document.getElementById('createUserForm').reset();
-          generateUUID('uuid');
           loadAdmin();
+          loadDeptDropdowns();
+          loadVendorContractDropdowns();
         } else {
           msg.style.color = '#DC2626';
           msg.textContent = result.error || 'Failed to create user';
@@ -160,6 +257,29 @@
       } catch (err) {
         msg.style.color = '#DC2626';
         msg.textContent = 'Network communication error';
+      }
+    }
+
+    async function loadContractsForVendor() {
+      const token = localStorage.getItem('token');
+      const select = document.getElementById('vendorContracts');
+      select.innerHTML = '<option value="">Loading contracts...</option>';
+      try {
+        const res = await fetch('/api/admin/contracts', { headers: { Authorization: 'Bearer ' + token } });
+        const contracts = await res.json();
+        select.innerHTML = '';
+        if (Array.isArray(contracts) && contracts.length > 0) {
+          contracts.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = (c.contractNo || 'CNT-' + c.id) + ' — ' + (c.contractName || 'Master Contract') + (c.poNo ? ' (PO: ' + c.poNo + ')' : '');
+            select.appendChild(opt);
+          });
+        } else {
+          select.innerHTML = '<option value="" disabled>No contracts available</option>';
+        }
+      } catch (err) {
+        select.innerHTML = '<option value="" disabled>Failed to load contracts</option>';
       }
     }
 
@@ -175,7 +295,6 @@
         users.forEach(u => {
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td style="font-family: monospace; font-size: 12px; color: var(--primary);">${u.uuid || '-'}</td>
             <td style="font-weight: 600; color: var(--text-main);">${u.name || u.username || '-'}</td>
             <td style="color: var(--text-secondary);">${u.email}</td>
             <td><span style="display: inline-block; padding: 4px 10px; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; background: var(--primary-light); color: var(--primary); text-transform: uppercase;">${u.role}</span></td>
@@ -192,7 +311,7 @@
           tbody.appendChild(tr);
         });
       } catch (e) {
-        document.getElementById('usersBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 32px;">Access denied or error fetching user list.</td></tr>';
+        document.getElementById('usersBody').innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 32px;">Access denied or error fetching user list.</td></tr>';
       }
     }
 
@@ -206,8 +325,148 @@
       loadAdmin();
     }
 
+    // ==================== USER-DEPARTMENT MAPPING ====================
+    async function loadDeptDropdowns() {
+      const token = localStorage.getItem('token');
+      try {
+        const [uRes, dRes] = await Promise.all([
+          fetch('/api/admin/users', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/admin/departments', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+        const users = await uRes.json();
+        const depts = await dRes.json();
+        const userSel = document.getElementById('mapUser');
+        const deptSel = document.getElementById('mapDept');
+        userSel.innerHTML = '<option value="">Select User</option>' + users.map(u => '<option value="' + u.id + '">' + (u.name || u.username || 'Unknown') + '</option>').join('');
+        deptSel.innerHTML = '<option value="">Select Department</option>' + depts.map(d => '<option value="' + d.id + '">' + d.name + '</option>').join('');
+      } catch (e) { console.warn('dept dropdown load failed', e); }
+    }
+
+    async function loadDeptMappings() {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/admin/department-mappings', { headers: { Authorization: 'Bearer ' + token } });
+        const mappings = await res.json();
+        const tbody = document.getElementById('deptMappingsBody');
+        tbody.innerHTML = '';
+        mappings.forEach(m => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight: 600; color: var(--text-main);">${m.userName}</td>
+            <td style="color: var(--text-secondary);">${m.departmentName}</td>
+            <td><span style="display: inline-block; padding: 4px 10px; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; background: #F3F4F6; color: var(--text-main); text-transform: uppercase;">${m.accessLevel}</span></td>
+            <td><button type="button" onclick="removeDeptMapping(${m.id})" style="background: #DC2626; color: #FFFFFF; border: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; cursor: pointer;">Remove</button></td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('deptMappingsBody').innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 32px;">Error loading mappings.</td></tr>';
+      }
+    }
+
+    async function addDeptMapping() {
+      const token = localStorage.getItem('token');
+      const userId = document.getElementById('mapUser').value;
+      const deptId = document.getElementById('mapDept').value;
+      const accessLevel = document.getElementById('mapAccess').value;
+      if (!userId || !deptId) return alert('Please select both user and department');
+      try {
+        const res = await fetch('/api/admin/department-mappings', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: Number(userId), departmentId: Number(deptId), accessLevel })
+        });
+        if (res.ok) {
+          loadDeptMappings();
+          loadDeptDropdowns();
+        } else {
+          const err = await res.json();
+          alert(err.error || 'Failed to add mapping');
+        }
+      } catch (e) { alert('Network error'); }
+    }
+
+    async function removeDeptMapping(id) {
+      const token = localStorage.getItem('token');
+      if (!confirm('Remove this department mapping?')) return;
+      try {
+        await fetch('/api/admin/department-mappings/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+        loadDeptMappings();
+      } catch (e) { alert('Network error'); }
+    }
+
+    // ==================== USER-CONTRACT MAPPING ====================
+    async function loadVendorContractDropdowns() {
+      const token = localStorage.getItem('token');
+      try {
+        const [uRes, cRes] = await Promise.all([
+          fetch('/api/admin/users', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/admin/contracts', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+        const users = await uRes.json();
+        const contracts = await cRes.json();
+        const vendors = users.filter(u => u.role === 'vendor');
+        const vSel = document.getElementById('vcVendor');
+        const cSel = document.getElementById('vcContract');
+        vSel.innerHTML = '<option value="">Select Vendor</option>' + vendors.map(v => '<option value="' + v.id + '">' + (v.name || v.username || 'Unknown') + '</option>').join('');
+        cSel.innerHTML = '<option value="">Select Contract</option>' + contracts.map(c => '<option value="' + c.id + '">' + (c.contractNo || 'CNT-' + c.id) + ' — ' + (c.contractName || 'Master Contract') + '</option>').join('');
+      } catch (e) { console.warn('vc dropdown load failed', e); }
+    }
+
+    async function loadVendorContracts() {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/admin/vendor-contracts', { headers: { Authorization: 'Bearer ' + token } });
+        const mappings = await res.json();
+        const tbody = document.getElementById('vendorContractsBody');
+        tbody.innerHTML = '';
+        mappings.forEach(m => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight: 600; color: var(--text-main);">${m.vendorName}</td>
+            <td style="font-family: monospace; font-size: 12px; color: var(--primary);">${m.contractNo}</td>
+            <td style="color: var(--text-secondary);">${m.contractName}</td>
+            <td><button type="button" onclick="removeContractMapping(${m.id})" style="background: #DC2626; color: #FFFFFF; border: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; cursor: pointer;">Remove</button></td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('vendorContractsBody').innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 32px;">Error loading mappings.</td></tr>';
+      }
+    }
+
+    async function addContractMapping() {
+      const token = localStorage.getItem('token');
+      const vendorId = document.getElementById('vcVendor').value;
+      const contractId = document.getElementById('vcContract').value;
+      if (!vendorId || !contractId) return alert('Please select both vendor and contract');
+      try {
+        const res = await fetch('/api/admin/vendor-contracts', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vendorId: Number(vendorId), contractId: Number(contractId) })
+        });
+        if (res.ok) {
+          loadVendorContracts();
+          loadVendorContractDropdowns();
+        } else {
+          const err = await res.json();
+          alert(err.error || 'Failed to assign contract');
+        }
+      } catch (e) { alert('Network error'); }
+    }
+
+    async function removeContractMapping(id) {
+      const token = localStorage.getItem('token');
+      if (!confirm('Remove this contract assignment?')) return;
+      try {
+        await fetch('/api/admin/vendor-contracts/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+        loadVendorContracts();
+      } catch (e) { alert('Network error'); }
+    }
+
     function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
     loadAdmin();
+    loadDeptMappings();
+    loadVendorContracts();
   </script>
 </body>
 </html>

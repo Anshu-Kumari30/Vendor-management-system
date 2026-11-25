@@ -386,23 +386,13 @@
         Dates you can't use yet are hatched and locked — you can see them, but the calendar won't register a click. Once a month clears, its dates soften and become selectable.
       </p>
 
-      <!-- Window Selector Tabs -->
-      <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;" id="v_windowTabButtons">
-        <!-- Rendered dynamically from contract quarters -->
-      </div>
-
-      <!-- 3-Month Calendar Grid -->
-      <div class="v-cal-grid-3" id="v_calContainer">
-        <!-- Rendered dynamically -->
-      </div>
-
-      <!-- Legend -->
-      <div class="v-cal-legend">
-        <span><i class="v-swatch" style="background: #EBF5EE; border: 1px solid #C2E0C6;"></i> Open — click to select</span>
-        <span><i class="v-swatch" style="background: repeating-linear-gradient(45deg, #F3F4F6 0, #F3F4F6 3px, #E5E7EB 3px, #E5E7EB 6px); border: 1px solid #E5E7EB;"></i> Locked — clearance pending</span>
-      </div>
-      <div id="v_calSubtext" style="font-size: 11.5px; color: #64748B; margin-top: 10px; font-style: italic;">
-        Select a start and end date in an open window. The selected period is filled only after you click the dates.
+      <!-- Year-Wise Period Selector -->
+      <div style="margin-bottom: 16px;">
+        <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Selected Period <span style="color:#DC2626;">*</span></label>
+        <select id="dashInvYearSelect" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;">
+          <option value="">-- Select Contract Year --</option>
+        </select>
+        <div style="font-size: 11.5px; color: #64748B; margin-top: 6px;">Each period runs 365 days from the contract start (366 days when the span crosses a leap-year Feb 29).</div>
       </div>
 
       <!-- Card 4: Invoice Details Form (Not pre-filled) -->
@@ -496,6 +486,87 @@
         .replace(/>/g, '&gt;');
     }
 
+    function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+    function formatDateYMD(date){ const d = new Date(date); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+    function isLeapYear(y){ return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+    function addDays(date, days){ const d = new Date(date); d.setDate(d.getDate() + days); return d; }
+    function computeYearEnd(start){
+      const candidate = addDays(start, 365);
+      let crossed = false;
+      const startYear = start.getFullYear();
+      const endYear = candidate.getFullYear();
+      for (let y = startYear; y <= endYear; y++) {
+        if (isLeapYear(y)) {
+          const feb29 = new Date(y, 1, 29);
+          if (feb29 > start && feb29 <= candidate) { crossed = true; break; }
+        }
+      }
+      return addDays(start, crossed ? 366 : 365);
+    }
+
+    let contractYears = [];
+
+    function generateContractYears(){
+      contractYears = [];
+      const sDateStr = (activeContract && activeContract.effectiveDate) ? activeContract.effectiveDate : '2024-04-01';
+      const eDateStr = (activeContract && activeContract.endDate) ? activeContract.endDate : '2034-03-31';
+      const sDate = new Date(sDateStr);
+      const eDate = new Date(eDateStr);
+      if (isNaN(sDate) || isNaN(eDate) || eDate < sDate) return;
+
+      let nYears = 1;
+      try {
+        let ms = [];
+        if (typeof activeContract.contractValueYearWise === 'string') ms = JSON.parse(activeContract.contractValueYearWise);
+        else if (Array.isArray(activeContract.contractValueYearWise)) ms = activeContract.contractValueYearWise;
+        if (Array.isArray(ms) && ms.length > 0) nYears = ms.length;
+      } catch (e) {}
+      const computed = Math.max(1, eDate.getFullYear() - sDate.getFullYear() + 1);
+      if (!activeContract.contractValueYearWise) nYears = computed;
+
+      let periodStart = new Date(sDate);
+      for (let i = 0; i < nYears; i++) {
+        if (periodStart > eDate) break;
+        const rawEnd = computeYearEnd(periodStart);
+        const periodEnd = rawEnd > eDate ? new Date(eDate) : rawEnd;
+        contractYears.push({
+          sno: i + 1,
+          label: 'Year ' + (i + 1),
+          startDate: formatDateYMD(periodStart),
+          endDate: formatDateYMD(periodEnd)
+        });
+        periodStart = addDays(periodEnd, 1);
+      }
+    }
+
+    function renderYearDropdown(){
+      const sel = document.getElementById('dashInvYearSelect');
+      const periodInput = document.getElementById('dashInvPeriod');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">-- Select Contract Year --</option>';
+      contractYears.forEach((yr, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = yr.label + ' (' + yr.startDate + ' to ' + yr.endDate + ')';
+        opt.dataset.start = yr.startDate;
+        opt.dataset.end = yr.endDate;
+        sel.appendChild(opt);
+      });
+      if (periodInput) periodInput.value = '';
+    }
+
+    function onYearChange(){
+      const sel = document.getElementById('dashInvYearSelect');
+      const periodInput = document.getElementById('dashInvPeriod');
+      if (!sel || !periodInput) return;
+      const idx = sel.value;
+      if (idx === '') { periodInput.value = ''; return; }
+      const yr = contractYears[parseInt(idx, 10)];
+      if (yr) {
+        periodInput.value = yr.label + ': ' + yr.startDate + ' to ' + yr.endDate;
+      }
+    }
+
     function logout() {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
@@ -556,7 +627,8 @@
       }
 
       renderContractInfo();
-      generateContractQuarters();
+      generateContractYears();
+      renderYearDropdown();
       await fetchAdminRequirements();
       renderInvoiceWindows();
       initCalendarTabs();
@@ -929,8 +1001,9 @@
       const statusMsg = document.getElementById('vendorInvoiceStatusMsg');
       const submitBtn = document.getElementById('btnSubmitVendorInvoice');
 
-      if (!period || period.includes('Select a start') || period.includes('Clearance pending') || period.includes('Select End Date')) {
-        alert('Please select an open billing period range from the calendar above.');
+      const yearSelect = document.getElementById('dashInvYearSelect');
+      if (!yearSelect || !yearSelect.value) {
+        alert('Please select a Contract Year from the Selected Period dropdown.');
         return;
       }
       if (!invNo) {
@@ -1016,6 +1089,8 @@
 
     document.addEventListener('DOMContentLoaded', function() {
       loadActiveContract();
+      const yearSelect = document.getElementById('dashInvYearSelect');
+      if (yearSelect) yearSelect.addEventListener('change', onYearChange);
     });
   </script>
 </body>
