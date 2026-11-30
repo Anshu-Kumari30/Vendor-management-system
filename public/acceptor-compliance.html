@@ -119,6 +119,38 @@
 </style>
 </head>
 <body>
+  <!-- Single-window enforcement: prevent opening the app in multiple tabs/windows -->
+  <script>
+    (function() {
+      const LOCK_KEY = 'vms_window_lock';
+      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+
+      const existingLock = localStorage.getItem(LOCK_KEY);
+      if (existingLock && existingLock !== myId) {
+        window.location.href = '/login';
+        return;
+      }
+
+      localStorage.setItem(LOCK_KEY, myId);
+
+      setInterval(() => {
+        localStorage.setItem('vms_window_heartbeat', Date.now());
+      }, 2000);
+
+      window.addEventListener('beforeunload', () => {
+        if (localStorage.getItem(LOCK_KEY) === myId) {
+          localStorage.removeItem(LOCK_KEY);
+          localStorage.removeItem('vms_window_heartbeat');
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'vms_window_lock' && e.newValue === null) {
+          localStorage.setItem('vms_window_lock', myId);
+        }
+      });
+    })();
+  </script>
 <div class="page-header">
   <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
   Compliance Document Review - Acceptor

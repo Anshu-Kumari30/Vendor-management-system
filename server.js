@@ -71,13 +71,15 @@ app.get('/api/dashboard', require('./middleware/auth').verify_token, (req, res) 
 // Health
 app.get('/api/health', (req, res) => res.json({ status: 'ok', theme: 'warm-editorial' }));
 
-// Serve HTML pages
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.get('/signup', (req, res) => res.sendFile(path.join(__dirname, 'public', 'signup.html')));
+// Standalone auth pages (served directly)
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
+app.get('/signup', (req, res) => res.sendFile(path.join(__dirname, 'public', 'signup.html')));
+
+// Landing page redirects to dashboard (auth required -> login if not logged in)
+app.get('/', (req, res) => res.redirect('/dashboard'));
+
+// Dashboard and module pages (server-rendered HTML)
 app.get('/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
-app.get('/projects', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
-app.get('/contracts', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/add-project', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-project.html')));
 app.get('/add-contract', (req, res) => res.sendFile(path.join(__dirname, 'public', 'add-contract.html')));

@@ -774,8 +774,19 @@ router.get('/compliance/contracts', flexAuth, async (req, res) => {
     let contracts = [];
     let projects = [];
 
+    const isVendor = req.user && req.user.role === 'vendor';
+
     try {
-      contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+      if (isVendor) {
+        const vendorContracts = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+        const contractIds = vendorContracts.map(vc => vc.contractId);
+        if (contractIds.length === 0) {
+          return res.json([]);
+        }
+        contracts = await Contract.findAll({ where: { id: contractIds }, order: [['createdAt', 'DESC']] });
+      } else {
+        contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+      }
       projects = await Project.findAll({ attributes: ['id', 'tenderNo', 'stationName', 'location'] });
     } catch (dbErr) {
       console.warn('DB query in /compliance/contracts encountered error, attempting schema auto-repair:', dbErr.message);
@@ -793,7 +804,16 @@ router.get('/compliance/contracts', flexAuth, async (req, res) => {
         try { await sequelize.query(`ALTER TABLE \`contracts\` ADD COLUMN ${def}`); } catch (_) {}
       }
       try {
-        contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+        if (isVendor) {
+          const vendorContracts = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+          const contractIds = vendorContracts.map(vc => vc.contractId);
+          if (contractIds.length === 0) {
+            return res.json([]);
+          }
+          contracts = await Contract.findAll({ where: { id: contractIds }, order: [['createdAt', 'DESC']] });
+        } else {
+          contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
+        }
         projects = await Project.findAll({ attributes: ['id', 'tenderNo', 'stationName', 'location'] });
       } catch (retryErr) {
         console.warn('Database offline or table unavailable, using fallback contracts:', retryErr.message);

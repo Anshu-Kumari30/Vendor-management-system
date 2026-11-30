@@ -163,6 +163,39 @@
   </style>
 </head>
 <body class="enterprise-body">
+  <!-- Single-window enforcement: prevent opening the app in multiple tabs/windows -->
+  <script>
+    (function() {
+      const LOCK_KEY = 'vms_window_lock';
+      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+
+      const existingLock = localStorage.getItem(LOCK_KEY);
+      if (existingLock && existingLock !== myId) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+        return;
+      }
+
+      localStorage.setItem(LOCK_KEY, myId);
+
+      setInterval(() => {
+        localStorage.setItem('vms_window_heartbeat', Date.now());
+      }, 2000);
+
+      window.addEventListener('beforeunload', () => {
+        if (localStorage.getItem(LOCK_KEY) === myId) {
+          localStorage.removeItem(LOCK_KEY);
+          localStorage.removeItem('vms_window_heartbeat');
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'vms_window_lock' && e.newValue === null) {
+          localStorage.setItem('vms_window_lock', myId);
+        }
+      });
+    })();
+  </script>
 
   <!-- ==================== TOP ENTERPRISE HEADER ==================== -->
   <header class="gov-app-header">
@@ -243,18 +276,11 @@
         <span>PBG &amp; Insurance</span>
       </a>
 
-      <div class="gov-nav-section-label" style="margin-top: 14px;">Analytics &amp; System</div>
+      <div class="gov-nav-section-label" style="margin-top: 14px;">Administration</div>
 
-      <!-- 7. Reports -->
-      <a class="gov-nav-item" data-module="reports" onclick="switchModule('reports')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-        <span>Reports</span>
-      </a>
-
-      <!-- 8. Settings -->
-      <a class="gov-nav-item" data-module="settings" onclick="switchModule('settings')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>Settings</span>
+      <a class="gov-nav-item" href="/admin" id="navAdminLink" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <span>Admin Panel</span>
       </a>
     </nav>
 
@@ -672,94 +698,9 @@
         </div>
       </section>
 
-      <!-- ==================== MODULE 7: REPORTS ==================== -->
-      <section id="module-reports" class="gov-module-pane">
-        <div class="gov-module-header">
-          <div class="gov-module-title-area">
-            <h1>Reports &amp; Executive Analytics</h1>
-            <p>Exportable portfolio telemetry, capacity deployment, compliance indices, and payment ledger audits.</p>
-          </div>
-          <div style="display: flex; gap: 10px;">
-            <button type="button" class="btn-view-details" onclick="alert('Generating official SECI Portfolio Summary PDF...')">
-              Download PDF Report
-            </button>
-            <button type="button" class="btn-primary-action" onclick="exportProjectsExcel()">
-              Export to Excel (.xlsx)
-            </button>
-          </div>
-        </div>
+      <!-- ==================== MODULE 7: REPORTS (REMOVED) ==================== -->
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-          <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 24px;">
-            <h3 style="margin: 0 0 8px 0; font-size: 16px; color: #1F2937;">Capacity Deployment by State</h3>
-            <p style="font-size: 13px; color: #6B7280; margin: 0 0 16px 0;">Portfolio breakdown across active SECI stations.</p>
-            <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13.5px;">
-              <div style="display: flex; justify-content: space-between;"><span>Rajasthan (Badi Sid / Bhadla)</span><strong>2,255 MW</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Chhattisgarh (Rajnandgaon)</span><strong>100 MW + 120 MWh</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Jharkhand (Getalsud)</span><strong>100 MW</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Andhra Pradesh (Ramagiri)</span><strong>30 MW</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Karnataka (Kolar DRDO)</span><strong>10 MW</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Lakshadweep &amp; A&amp;N</span><strong>2.7 MW + BESS</strong></div>
-            </div>
-          </div>
-
-          <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 24px;">
-            <h3 style="margin: 0 0 8px 0; font-size: 16px; color: #1F2937;">Statutory Compliance Health</h3>
-            <p style="font-size: 13px; color: #6B7280; margin: 0 0 16px 0;">Dual checker &amp; approver sign-off metrics.</p>
-            <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13.5px;">
-              <div style="display: flex; justify-content: space-between;"><span>CA Technical Matrix Compliance</span><strong style="color: #047857;">98.4% Compliant</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Labor License (CLRA) Clearances</span><strong style="color: #047857;">100% Up to Date</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Wage Muster Roll Verifications</span><strong style="color: #047857;">Verified</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span>Pending Auditor Clarifications</span><strong style="color: #D97706;">2 Items</strong></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== MODULE 8: SETTINGS ==================== -->
-      <section id="module-settings" class="gov-module-pane">
-        <div class="gov-module-header">
-          <div class="gov-module-title-area">
-            <h1>Account &amp; System Settings</h1>
-            <p>Profile identity, departmental access roles, and platform audit configurations.</p>
-          </div>
-        </div>
-
-        <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 28px; max-width: 800px;">
-          <h3 style="font-size: 16px; font-weight: 800; color: #1F2937; margin: 0 0 18px 0;">Current User Identity</h3>
-          <div class="gov-two-col-layout" style="margin-bottom: 24px;">
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">User Name</span>
-              <span class="gov-kv-value" id="settingsUserName">—</span>
-            </div>
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">Work Email</span>
-              <span class="gov-kv-value" id="settingsUserEmail">—</span>
-            </div>
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">Assigned Role</span>
-              <span class="gov-kv-value" id="settingsUserRole">—</span>
-            </div>
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">Access Level</span>
-              <span class="gov-kv-value" id="settingsUserAccess">—</span>
-            </div>
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">User UUID</span>
-              <span class="gov-kv-value mono" id="settingsUserUuid">—</span>
-            </div>
-            <div class="gov-kv-row">
-              <span class="gov-kv-label">Organization</span>
-              <span class="gov-kv-value">Solar Energy Corporation of India Ltd.</span>
-            </div>
-          </div>
-
-          <div style="padding-top: 18px; border-top: 1px solid #E5E7EB; display: flex; gap: 12px;">
-            <button type="button" class="btn-primary-action" onclick="alert('Profile settings saved.')">Save Changes</button>
-            <button type="button" class="btn-text" onclick="logout()">Sign Out</button>
-          </div>
-        </div>
-      </section>
+      <!-- ==================== MODULE 8: SETTINGS (REMOVED) ==================== -->
 
     </div>
   </main>
@@ -1041,11 +982,6 @@
             document.getElementById('settingsUserAccess').textContent = sessionUser.accessLevel || 'Full Head Access';
             document.getElementById('settingsUserUuid').textContent = sessionUser.uuid || 'SEC-ADMIN-ROOT-001';
 
-            if (sessionUser.role === 'admin' || sessionUser.showAdminPanel) {
-              const adminLink = document.getElementById('headerAdminLink');
-              if (adminLink) adminLink.style.display = 'inline-flex';
-            }
-
             if (sessionUser.role === 'vendor') {
               const addProjBtn = document.getElementById('btnAddProjectHeader');
               if (addProjBtn) addProjBtn.style.display = 'none';
@@ -1053,6 +989,8 @@
               if (addCntBtn) addCntBtn.style.display = 'none';
               const adminLink = document.getElementById('headerAdminLink');
               if (adminLink) adminLink.style.display = 'none';
+              const navAdmin = document.getElementById('navAdminLink');
+              if (navAdmin) navAdmin.style.display = 'none';
 
               // Rename Invoice Ledger to Invoices for Vendor
               const navInvLabel = document.getElementById('navInvoicesLabel');
@@ -1068,6 +1006,18 @@
           }
         }
       } catch (e) {}
+
+      // Show Admin Panel link for admin role (header + sidebar)
+      const isAdmin = sessionUser.role === 'admin' || sessionUser.accessLevel === 'head' || sessionUser.showAdminPanel === true;
+      const headerAdminLink = document.getElementById('headerAdminLink');
+      const navAdmin = document.getElementById('navAdminLink');
+      if (isAdmin) {
+        if (headerAdminLink) headerAdminLink.style.display = 'inline-flex';
+        if (navAdmin) navAdmin.style.display = 'flex';
+      } else {
+        if (headerAdminLink) headerAdminLink.style.display = 'none';
+        if (navAdmin) navAdmin.style.display = 'none';
+      }
     }
 
     function logout() {
@@ -1153,7 +1103,7 @@
           '</td>' +
           '<td>' +
             '<span style="font-family: \'JetBrains Mono\', monospace; font-size: 12px; font-weight: 600; color: #4937C7; background: #E9EEFC; padding: 3px 8px; border-radius: 4px;">' +
-              (p.tenderNo || 'SECI/C&P/001') +
+              (sessionUser && sessionUser.role === 'vendor' ? (p.uuid ? p.uuid : p.tenderNo) : (p.tenderNo || 'SECI/C&P/001')) +
             '</span>' +
           '</td>' +
           '<td>' +
@@ -1239,7 +1189,7 @@
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Tender Reference</span>' +
-                      '<span class="gov-kv-value mono">' + (p.tenderNo || 'SECI/C&P/OP/11/019/2024-25') + '</span>' +
+                      '<span class="gov-kv-value mono">' + (sessionUser && sessionUser.role === 'vendor' ? (p.uuid ? p.uuid : p.tenderNo) : (p.tenderNo || 'SECI/C&P/OP/11/019/2024-25')) + '</span>' +
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Project ID</span>' +
@@ -1344,6 +1294,7 @@
         const matchQ = !q ||
           (p.stationName && p.stationName.toLowerCase().indexOf(q) !== -1) ||
           (p.tenderNo && p.tenderNo.toLowerCase().indexOf(q) !== -1) ||
+          (p.uuid && p.uuid.toLowerCase().indexOf(q) !== -1) ||
           (p.location && p.location.toLowerCase().indexOf(q) !== -1) ||
           (p.projectID && p.projectID.toLowerCase().indexOf(q) !== -1) ||
           (p.status && p.status.toLowerCase().indexOf(q) !== -1);

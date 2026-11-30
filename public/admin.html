@@ -10,6 +10,39 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+  <!-- Single-window enforcement: prevent opening the app in multiple tabs/windows -->
+  <script>
+    (function() {
+      const LOCK_KEY = 'vms_window_lock';
+      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+
+      const existingLock = localStorage.getItem(LOCK_KEY);
+      if (existingLock && existingLock !== myId) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+        return;
+      }
+
+      localStorage.setItem(LOCK_KEY, myId);
+
+      setInterval(() => {
+        localStorage.setItem('vms_window_heartbeat', Date.now());
+      }, 2000);
+
+      window.addEventListener('beforeunload', () => {
+        if (localStorage.getItem(LOCK_KEY) === myId) {
+          localStorage.removeItem(LOCK_KEY);
+          localStorage.removeItem('vms_window_heartbeat');
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'vms_window_lock' && e.newValue === null) {
+          localStorage.setItem('vms_window_lock', myId);
+        }
+      });
+    })();
+  </script>
   <header class="gov-app-header">
     <div class="gov-header-brand-wrap">
       <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
