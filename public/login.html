@@ -358,7 +358,7 @@
               <input type="checkbox" id="rememberMe" class="remember-checkbox">
               Remember Me
             </label>
-            <a href="#" class="forgot-link" onclick="handleForgotPassword(event)">Forgot Password?</a>
+            <a href="/forgot-password" class="forgot-link">Forgot Password?</a>
           </div>
 
           <!-- Submit Button -->
@@ -369,6 +369,18 @@
         </form>
 
         <p id="msg" class="status-msg"></p>
+
+        <script>
+          // Show "password changed" success message when redirected after reset
+          document.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('passwordChanged') === '1') {
+              const msg = document.getElementById('msg');
+              msg.style.color = '#15803D';
+              msg.textContent = 'Password changed successfully. Please sign in with your new password.';
+            }
+          });
+        </script>
 
         <!-- Footer: Link to Sign Up -->
         <div class="card-footer">

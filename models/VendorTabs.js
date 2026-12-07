@@ -70,12 +70,29 @@ const Invoice = sequelize.define('Invoice', {
   paymentUtr: { type: DataTypes.STRING },
   invoiceApprovedDate: { type: DataTypes.DATEONLY },
   rejectionRemarks: { type: DataTypes.TEXT },
+  acceptedBy: { type: DataTypes.STRING },
+  acceptedAt: { type: DataTypes.DATE },
+  rejectedBy: { type: DataTypes.STRING },
+  rejectedAt: { type: DataTypes.DATE },
 
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'invoices', timestamps: true });
 
-// Payment Terms Model
+// Invoice Movement / Audit Trail
+const InvoiceMovement = sequelize.define('InvoiceMovement', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  invoiceId: { type: DataTypes.INTEGER, allowNull: false },
+  action: { type: DataTypes.ENUM('submitted', 'updated', 'accepted', 'rejected', 'finance_updated', 'paid', 'file_downloaded'), allowNull: false },
+  fromStatus: { type: DataTypes.STRING },
+  toStatus: { type: DataTypes.STRING },
+  performedBy: { type: DataTypes.STRING },
+  performedByRole: { type: DataTypes.STRING },
+  remarks: { type: DataTypes.TEXT },
+  metadata: { type: DataTypes.JSON },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { tableName: 'invoice_movements', timestamps: true });
+
 const PaymentTerm = sequelize.define('PaymentTerm', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   vendorId: { type: DataTypes.INTEGER },
@@ -112,4 +129,4 @@ const MeetingMinute = sequelize.define('MeetingMinute', {
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'meeting_minutes', timestamps: true });
 
-module.exports = { VendorDetail, TechnicalCompliance, HRIR, Invoice, MeetingMinute, PaymentTerm, InvoiceWindow };
+module.exports = { VendorDetail, TechnicalCompliance, HRIR, Invoice, InvoiceMovement, MeetingMinute, PaymentTerm, InvoiceWindow };

@@ -1,10 +1,20 @@
 const express = require('express');
 const multer = require('multer');
+const path = require('path');
+const mime = require('mime');
 const User = require('../models/User');
-const { verify_token, isSeciRole, canEditFiles } = require('../middleware/auth');
-const { Invoice, PaymentTerm, InvoiceWindow } = require('../models/VendorTabs');
+const { verify_token, isSeciRole, canEditFiles, ACCEPTOR_ROLES } = require('../middleware/auth');
+const { Invoice, InvoiceMovement, PaymentTerm, InvoiceWindow } = require('../models/VendorTabs');
 const router = express.Router();
-const upload = multer({ dest: 'uploads/' });
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, 'uploads/'),
+    filename: (req, file, cb) => {
+      const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+      cb(null, file.fieldname + '-' + unique + path.extname(file.originalname));
+    }
+  })
+});
 
 router.use(verify_token);
 
@@ -18,6 +28,33 @@ function seciEditor(req, res, next) {
     return res.status(403).json({ error: 'SECI edit access required' });
   }
   next();
+}
+
+function financeEditor(req, res, next) {
+  const seciRoles = ['admin', 'reviewer', 'approver', 'hod'];
+  const allowedRoles = [...new Set([...seciRoles, ...ACCEPTOR_ROLES])];
+  if (!allowedRoles.includes(req.user.role) || !canEditFiles(req.user)) {
+    return res.status(403).json({ error: 'Finance edit access required' });
+  }
+  next();
+}
+
+// Helper to record invoice movement
+async function recordMovement(invoiceId, action, fromStatus, toStatus, req, remarks, metadata) {
+  try {
+    await InvoiceMovement.create({
+      invoiceId,
+      action,
+      fromStatus,
+      toStatus,
+      performedBy: req.user ? (req.user.name || req.user.email) : 'system',
+      performedByRole: req.user ? req.user.role : 'system',
+      remarks: remarks || null,
+      metadata: metadata || null
+    });
+  } catch (e) {
+    console.warn('Failed to record invoice movement:', e.message);
+  }
 }
 
 // ==================== PAYMENT TERMS ====================
@@ -70,7 +107,8 @@ router.get('/invoice-windows', vendorOnly, async (req, res) => {
     });
     res.json(windows);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.warn('GET /invoices DB fallback:', e.message);
+    res.json([]);
   }
 });
 
@@ -228,6 +266,8 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
       status: 'pending'
     });
     
+    await recordMovement(invoice.id, 'submitted', null, 'pending', req, 'Invoice submitted by vendor', { invoiceNo, amount });
+
     res.status(201).json({ message: 'Invoice submitted successfully', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -276,6 +316,8 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
     if (invoice.status === 'rejected') invoice.status = 'pending';
     await invoice.save();
     
+    await recordMovement(invoice.id, 'updated', 'rejected', 'pending', req, 'Invoice resubmitted after rejection', { invoiceNo });
+
     res.json({ message: 'Invoice updated', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -283,7 +325,7 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
 });
 
 // Delete invoice (only if pending)
-router.post('/invoices/:id/decision', seciEditor, async (req, res) => {
+router.post('/invoices/:id/decision', financeEditor, async (req, res) => {
   try {
     const invoice = await Invoice.findByPk(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
@@ -291,33 +333,49 @@ router.post('/invoices/:id/decision', seciEditor, async (req, res) => {
       return res.status(400).json({ error: 'Only a submitted invoice can be accepted or rejected' });
     }
     if (req.body.decision === 'reject') {
+      const fromStatus = invoice.status;
       invoice.status = 'rejected';
       invoice.rejectionRemarks = req.body.remarks || 'Returned to vendor';
       invoice.financeStatus = 'not_yet_paid';
+      invoice.rejectedBy = req.user ? (req.user.name || req.user.email) : 'system';
+      invoice.rejectedAt = new Date();
+      invoice.acceptedBy = null;
+      invoice.acceptedAt = null;
+      await invoice.save();
+      await recordMovement(invoice.id, 'rejected', fromStatus, 'rejected', req, req.body.remarks || 'Returned to vendor', { rejectionRemarks: invoice.rejectionRemarks });
+      res.json({ message: 'Invoice returned to vendor', invoice });
     } else if (req.body.decision === 'accept') {
+      const fromStatus = invoice.status;
       invoice.status = 'approved';
       invoice.financeStatus = 'not_yet_paid';
       invoice.invoiceApprovedDate = req.body.invoiceApprovedDate || new Date().toISOString().slice(0, 10);
+      invoice.acceptedBy = req.user ? (req.user.name || req.user.email) : 'system';
+      invoice.acceptedAt = new Date();
+      invoice.rejectedBy = null;
+      invoice.rejectedAt = null;
+      await invoice.save();
+      await recordMovement(invoice.id, 'accepted', fromStatus, 'approved', req, 'Invoice accepted by acceptor', { invoiceApprovedDate: invoice.invoiceApprovedDate });
+      res.json({ message: 'Invoice accepted. Finance notified.', invoice });
     } else {
       return res.status(400).json({ error: 'Decision must be accept or reject' });
     }
-    await invoice.save();
-    res.json({ message: req.body.decision === 'accept' ? 'Invoice accepted. Finance notified.' : 'Invoice returned to vendor', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
-router.post('/invoices/:id/finance', seciEditor, async (req, res) => {
+router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
   try {
     const invoice = await Invoice.findByPk(req.params.id);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-    if (invoice.status !== 'approved' && invoice.status !== 'paid') {
-      return res.status(400).json({ error: 'Finance can update payment only after SECI accepts the invoice' });
+    // Allow finance updates during acceptor review (pending) or after approval (approved/paid)
+    if (!['pending', 'approved', 'paid'].includes(invoice.status)) {
+      return res.status(400).json({ error: 'Finance can update only during review (pending) or after approval (approved/paid)' });
     }
+    const fromStatus = invoice.status;
     const paid = req.body.financeStatus === 'paid';
     invoice.financeStatus = paid ? 'paid' : 'not_yet_paid';
-    invoice.status = paid ? 'paid' : 'approved';
+    invoice.status = paid ? 'paid' : invoice.status;
     if (paid) {
       invoice.referenceNumber = req.body.referenceNumber || null;
       invoice.paymentDate = req.body.paymentDate || null;
@@ -330,9 +388,28 @@ router.post('/invoices/:id/finance', seciEditor, async (req, res) => {
       invoice.taxableTotalAmount = req.body.taxableTotalAmount === '' || req.body.taxableTotalAmount == null ? null : req.body.taxableTotalAmount;
       invoice.paymentUtr = req.body.paymentUtr || null;
       invoice.invoiceApprovedDate = req.body.invoiceApprovedDate || invoice.invoiceApprovedDate;
+    } else {
+      // Update finance fields during review (not paid yet)
+      invoice.contractAmount = req.body.contractAmount === '' || req.body.contractAmount == null ? null : req.body.contractAmount;
+      invoice.taxableTotalAmount = req.body.taxableTotalAmount === '' || req.body.taxableTotalAmount == null ? null : req.body.taxableTotalAmount;
+      invoice.deduction = req.body.deduction === '' || req.body.deduction == null ? null : req.body.deduction;
+      invoice.deductionRemarks = req.body.deductionRemarks || null;
+      invoice.retention = req.body.retention === '' || req.body.retention == null ? null : req.body.retention;
+      invoice.retentionRemarks = req.body.retentionRemarks || null;
+      invoice.paymentUtr = req.body.paymentUtr || null;
+      invoice.paymentDate = req.body.paymentDate || null;
+      invoice.invoiceApprovedDate = req.body.invoiceApprovedDate || invoice.invoiceApprovedDate;
     }
     await invoice.save();
-    res.json({ message: paid ? 'Invoice marked paid' : 'Finance status set to not yet paid', invoice });
+    const metadata = {
+      deduction: invoice.deduction,
+      retention: invoice.retention,
+      paymentUtr: invoice.paymentUtr,
+      contractAmount: invoice.contractAmount,
+      taxableTotalAmount: invoice.taxableTotalAmount
+    };
+    await recordMovement(invoice.id, paid ? 'paid' : 'finance_updated', fromStatus, paid ? 'paid' : invoice.status, req, paid ? 'Invoice marked as paid' : 'Finance details updated', metadata);
+    res.json({ message: paid ? 'Invoice marked paid' : 'Finance details updated', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -401,7 +478,29 @@ router.get('/invoices/:id/file', async (req, res) => {
     else if (!isSeciRole(req.user)) return res.status(403).json({ error: 'Access denied' });
     const invoice = await Invoice.findOne({ where });
     if (!invoice || !invoice.filePath) return res.status(404).json({ error: 'File not found' });
+    res.setHeader('Content-Type', mime.lookup(invoice.fileName || invoice.filePath || 'invoice-file') || 'application/octet-stream');
     res.download(invoice.filePath, invoice.fileName || 'invoice-file');
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Get invoice movement history (audit trail)
+router.get('/invoices/:id/movements', async (req, res) => {
+  try {
+    const where = { id: req.params.id };
+    if (req.user.role === 'vendor') where.vendorId = req.user.id;
+    else if (!['admin', 'reviewer', 'approver', 'hod', 'acceptor', 'checker'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    const invoice = await Invoice.findOne({ where });
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+
+    const movements = await InvoiceMovement.findAll({
+      where: { invoiceId: invoice.id },
+      order: [['createdAt', 'ASC']]
+    });
+    res.json(movements);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

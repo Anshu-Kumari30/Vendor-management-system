@@ -74,6 +74,9 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', theme: 'warm-edito
 // Standalone auth pages (served directly)
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
 app.get('/signup', (req, res) => res.sendFile(path.join(__dirname, 'public', 'signup.html')));
+app.get('/forgot-password', (req, res) => res.sendFile(path.join(__dirname, 'public', 'forgot-password.html')));
+app.get('/reset-password', (req, res) => res.sendFile(path.join(__dirname, 'public', 'reset-password.html')));
+app.get('/invoice-review', (req, res) => res.sendFile(path.join(__dirname, 'public', 'invoice-review.html')));
 
 // Landing page redirects to dashboard (auth required -> login if not logged in)
 app.get('/', (req, res) => res.redirect('/dashboard'));
@@ -111,6 +114,30 @@ async function ensureSchema() {
   } catch (_) {}
 
   try {
+    await ensureColumn('invoices', 'rejectedBy', 'rejectedBy VARCHAR(255) NULL');
+    await ensureColumn('invoices', 'rejectedAt', 'rejectedAt DATETIME NULL');
+  } catch (_) {}
+
+  // invoice_movements table
+  try {
+    await sequelize.query(`
+      CREATE TABLE IF NOT EXISTS invoice_movements (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        invoiceId INT NOT NULL,
+        action ENUM('submitted','updated','accepted','rejected','finance_updated','paid','file_downloaded') NOT NULL,
+        fromStatus VARCHAR(50),
+        toStatus VARCHAR(50),
+        performedBy VARCHAR(255),
+        performedByRole VARCHAR(50),
+        remarks TEXT,
+        metadata JSON,
+        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_invoice_movements_invoiceId (invoiceId)
+      )
+    `);
+  } catch (_) {}
+
+  try {
     await ensureColumn('user_departments', 'accessLevel', "accessLevel ENUM('no access','view','edit','head') NOT NULL DEFAULT 'no access'");
   } catch (_) {}
 
@@ -131,7 +158,11 @@ async function ensureSchema() {
     ['taxableTotalAmount', 'taxableTotalAmount DECIMAL(15,2) NULL'],
     ['paymentUtr', 'paymentUtr VARCHAR(255) NULL'],
     ['invoiceApprovedDate', 'invoiceApprovedDate DATE NULL'],
-    ['rejectionRemarks', 'rejectionRemarks TEXT NULL']
+    ['rejectionRemarks', 'rejectionRemarks TEXT NULL'],
+    ['acceptedBy', 'acceptedBy VARCHAR(255) NULL'],
+    ['acceptedAt', 'acceptedAt DATETIME NULL'],
+    ['rejectedBy', 'rejectedBy VARCHAR(255) NULL'],
+    ['rejectedAt', 'rejectedAt DATETIME NULL']
   ];
   for (const [name, definition] of invoiceColumns) {
     try { await ensureColumn('invoices', name, definition); } catch (_) {}

@@ -2,6 +2,7 @@ const express = require('express');
 const xlsx = require('xlsx');
 const multer = require('multer');
 const path = require('path');
+const mime = require('mime');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const sequelize = require('../config/database');
@@ -16,58 +17,21 @@ const VendorContract = require('../models/VendorContract');
 const { verify_token, requireRole, requireAdminPanel, requireFileEdit, canCreateProject, JWT_SECRET } = require('../middleware/auth');
 
 const router = express.Router();
-const upload = multer({ dest: 'uploads/' });
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, 'uploads/'),
+    filename: (req, file, cb) => {
+      const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+      cb(null, file.fieldname + '-' + unique + path.extname(file.originalname));
+    }
+  })
+});
 
 // In-memory cache for resilient fallback mode
 const inMemoryRequirements = {};
 
 // Default Fallback Contracts for Technical Compliance & Contract Ledger
-const DEFAULT_FALLBACK_CONTRACTS = [
-  {
-    id: 1,
-    contractNo: 'SECI/C&P/IPP/11/2024/001-C1',
-    poNo: 'PO-89211-REV2',
-    contractName: 'Comprehensive Annual O&M - Bhadla Solar 2',
-    contractType: 'Operations & Maintenance',
-    siteInCharge: 'Rajesh Kumar Sharma',
-    bgValue: 1.55,
-    validity: '36 Months + 90 Days Claim',
-    performanceMetric: 'Min. 99.2% Plant Availability',
-    effectiveDate: '2024-12-24',
-    endDate: '2026-08-14',
-    bgStartDate: '2024-12-24',
-    bgEndDate: '2026-08-14',
-    invoicingFrequency: 'Monthly against verified meter logs',
-    projectName: 'Bhadla Solar Station Phase IV',
-    contractValueYearWise: JSON.stringify([
-      { sno: 1, description: 'Operation and Maintenance of the Floating SPV Plant for FIRST YEAR', year: '1 (2024)', priceExclGst: 25158780.00, gstPercent: 18.0, gstValue: 4528580.40, totalPriceInclGst: 29687360.40 },
-      { sno: 2, description: 'Operation and Maintenance of the Floating SPV Plant for SECOND YEAR', year: '2 (2025)', priceExclGst: 25913543.40, gstPercent: 18.0, gstValue: 4664437.81, totalPriceInclGst: 30577981.21 },
-      { sno: 3, description: 'Operation and Maintenance of the Floating SPV Plant for THIRD YEAR', year: '3 (2026)', priceExclGst: 26690949.70, gstPercent: 18.0, gstValue: 4804370.95, totalPriceInclGst: 31495320.65 }
-    ])
-  },
-  {
-    id: 2,
-    contractNo: 'SECI/C&P/IPP/11/2024/002-C2',
-    poNo: 'PO-94102-REV1',
-    contractName: 'BESS Balance of Plant & Technical Oversight',
-    contractType: 'Balance of Plant (BOP)',
-    siteInCharge: 'Amitabh Verma',
-    bgValue: 2.80,
-    validity: '24 Months',
-    performanceMetric: 'Round Trip Efficiency > 85%',
-    effectiveDate: '2024-06-01',
-    endDate: '2026-12-31',
-    bgStartDate: '2024-06-01',
-    bgEndDate: '2026-12-31',
-    invoicingFrequency: 'Monthly milestone billing',
-    projectName: 'Rajnandgaon Solar + BESS Project',
-    contractValueYearWise: JSON.stringify([
-      { sno: 1, description: 'Balance of Plant & BESS Storage Maintenance for FIRST YEAR', year: '1 (2024)', priceExclGst: 24000000.00, gstPercent: 18.0, gstValue: 4320000.00, totalPriceInclGst: 28320000.00 },
-      { sno: 2, description: 'Balance of Plant & BESS Storage Maintenance for SECOND YEAR', year: '2 (2025)', priceExclGst: 24720000.00, gstPercent: 18.0, gstValue: 4449600.00, totalPriceInclGst: 29169600.00 },
-      { sno: 3, description: 'Balance of Plant & BESS Storage Maintenance for THIRD YEAR', year: '3 (2026)', priceExclGst: 25461600.00, gstPercent: 18.0, gstValue: 4583088.00, totalPriceInclGst: 30044688.00 }
-    ])
-  }
-];
+const DEFAULT_FALLBACK_CONTRACTS = [];
 
 // Default 25 Contract Agreement (CA) Deliverables
 const DEFAULT_CA_DOCS = [
@@ -673,6 +637,22 @@ router.get('/contracts', flexAuth, async (req, res) => {
   }
 });
 
+router.get('/contracts/:id/scope-excel/download', flexAuth, async (req, res) => {
+  try {
+    const contract = await Contract.findByPk(req.params.id);
+    if (!contract || !contract.scopeExcelFile) return res.status(404).json({ error: 'File not found' });
+    res.download(contract.scopeExcelFile, contract.scopeExcelOriginalName || 'scope-excel');
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/contracts/:id/hr-excel/download', flexAuth, async (req, res) => {
+  try {
+    const contract = await Contract.findByPk(req.params.id);
+    if (!contract || !contract.hrExcelFile) return res.status(404).json({ error: 'File not found' });
+    res.download(contract.hrExcelFile, contract.hrExcelOriginalName || 'hr-excel');
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ==================== VENDOR-CONTRACT MAPPING ====================
 router.get('/vendor-contracts', verify_token, requireAdminPanel, async (req, res) => {
   try {
@@ -762,6 +742,15 @@ router.delete('/documents/:id', verify_token, requireFileEdit, async (req, res) 
     if (!doc) return res.status(404).json({ error: 'Document not found' });
     await doc.destroy();
     res.json({ message: 'Document deleted' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/documents/:id/download', verify_token, async (req, res) => {
+  try {
+    const doc = await Document.findByPk(req.params.id);
+    if (!doc || !doc.filePath) return res.status(404).json({ error: 'File not found' });
+    res.setHeader('Content-Type', mime.lookup(doc.originalFilename || doc.filename || 'document') || 'application/octet-stream');
+    res.download(doc.filePath, doc.originalFilename || 'document');
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1287,6 +1276,22 @@ router.get('/compliance/submissions/summary', verify_token, requireRole('admin',
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+router.get('/compliance/submissions/:id/download', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver', 'vendor'), async (req, res) => {
+  try {
+    const submission = await ComplianceSubmission.findByPk(req.params.id);
+    if (!submission || !submission.filePath) return res.status(404).json({ error: 'File not found' });
+    // Allow vendor to download only their own submissions
+    if (req.user.role === 'vendor') {
+      const submittedBy = req.user.name || req.user.email;
+      if (submission.submittedBy !== submittedBy) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+    }
+    res.setHeader('Content-Type', mime.lookup(submission.originalFilename || submission.filename || 'submission') || 'application/octet-stream');
+    res.download(submission.filePath, submission.originalFilename || 'submission');
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 module.exports = router;

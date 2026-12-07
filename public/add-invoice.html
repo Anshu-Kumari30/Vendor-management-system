@@ -299,15 +299,26 @@
   <script>
     (function() {
       const LOCK_KEY = 'vms_window_lock';
-      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+      const TAB_KEY = 'vms_window_tab_id';
+      let myId = sessionStorage.getItem(TAB_KEY);
+      const isNewTab = !myId;
+      if (isNewTab) {
+        myId = 'T-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        sessionStorage.setItem(TAB_KEY, myId);
+      }
 
       const existingLock = localStorage.getItem(LOCK_KEY);
       if (existingLock && existingLock !== myId) {
-        window.location.href = '/login';
-        return;
+        if (isNewTab) {
+          localStorage.setItem(LOCK_KEY, myId);
+        } else {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return;
+        }
+      } else {
+        localStorage.setItem(LOCK_KEY, myId);
       }
-
-      localStorage.setItem(LOCK_KEY, myId);
 
       setInterval(() => {
         localStorage.setItem('vms_window_heartbeat', Date.now());

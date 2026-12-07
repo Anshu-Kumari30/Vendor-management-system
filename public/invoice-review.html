@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Review — SECI Vendor Management System</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <script>
+    (function() {
+      const LOCK_KEY = 'vms_window_lock';
+      const TAB_KEY = 'vms_window_tab_id';
+      let myId = sessionStorage.getItem(TAB_KEY);
+      const isNewTab = !myId;
+      if (isNewTab) {
+        myId = 'T-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        sessionStorage.setItem(TAB_KEY, myId);
+      }
+      const existingLock = localStorage.getItem(LOCK_KEY);
+      if (existingLock && existingLock !== myId) {
+        if (isNewTab) {
+          localStorage.setItem(LOCK_KEY, myId);
+        } else {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return;
+        }
+      } else {
+        localStorage.setItem(LOCK_KEY, myId);
+      }
+      setInterval(() => {
+        localStorage.setItem('vms_window_heartbeat', Date.now());
+      }, 2000);
+      window.addEventListener('beforeunload', () => {
+        if (localStorage.getItem(LOCK_KEY) === myId) {
+          localStorage.removeItem(LOCK_KEY);
+          localStorage.removeItem('vms_window_heartbeat');
+        }
+      });
+    })();
+  </script>
+  <header class="gov-app-header">
+    <div class="gov-header-brand-wrap">
+      <img src="/assets/seci.png" alt="SECI Official Logo" class="gov-header-logo">
+      <div class="gov-header-titles">
+        <span class="gov-header-org">Solar Energy Corporation of India Limited</span>
+        <span class="gov-header-org-sub">(A Government of India Enterprise)</span>
+      </div>
+      <div class="gov-header-divider"></div>
+      <span class="gov-header-appname">Vendor Management System &mdash; Invoice Review</span>
+    </div>
+    <div class="gov-header-right">
+      <a href="/dashboard#invoices" class="btn-form-secondary" style="padding: 8px 16px; font-size: 13.5px;">&larr; Back to Dashboard</a>
+      <button type="button" onclick="logout()" class="btn-text" style="color: #DC2626; display: flex; align-items: center; gap: 6px; cursor: pointer; background: none; border: none; font-size: 13.5px; font-weight: 600;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Log Out
+      </button>
+    </div>
+  </header>
+
+  <section class="section" style="min-height: 90vh;">
+    <div class="section-inner" style="max-width: 1400px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <span class="label-badge">Invoice Review &amp; Finance</span>
+          <h2 style="margin-top: 8px;">Invoice Acceptance &amp; Payment Processing</h2>
+          <p class="muted">Review vendor-submitted invoices, accept or reject, and record finance details. Visible to Acceptor, Admin, HOD, Checker and Reviewer.</p>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button onclick="loadInvoices()" class="btn-primary" style="padding: 8px 16px; font-size: 13px;">Refresh</button>
+          <a href="/dashboard#invoices" class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Vendor View</a>
+        </div>
+      </div>
+
+      <div id="alertBox" style="display: none; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 500; margin-bottom: 20px;"></div>
+
+      <div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;">
+        <label class="form-label" style="margin: 0;">Status filter:</label>
+        <select id="statusFilter" class="form-input" style="width: auto; min-width: 160px;" onchange="loadInvoices()">
+          <option value="">All statuses</option>
+          <option value="pending">Pending (Submitted)</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="paid">Paid</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="label-badge">Invoice Register</span>
+          <h3 style="margin: 4px 0 0; font-size: 16px;">Invoices for Review</h3>
+        </div>
+        <div class="table-wrapper" style="overflow-x: auto;">
+          <table class="modern-table" id="reviewTable">
+            <thead>
+              <tr>
+                <th style="width: 50px;">S. No</th>
+                <th>Vendor</th>
+                <th style="width: 150px;">Invoice No</th>
+                <th style="width: 130px;">Invoice Date</th>
+                <th style="width: 150px;">Period</th>
+                <th style="width: 150px;" class="num">Base Amount</th>
+                <th style="width: 130px;" class="num">Tax</th>
+                <th style="width: 150px;" class="num">Total</th>
+                <th style="width: 140px;">Status</th>
+                <th style="width: 180px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reviewBody">
+              <tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">Loading invoices&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Finance / Review Form (shown when reviewing an invoice) -->
+      <div id="reviewFormCard" class="card" style="margin-top: 28px; display: none;">
+        <div class="card-header">
+          <span class="label-badge">Finance Review Details</span>
+          <h3 style="margin: 4px 0 0; font-size: 16px;">Review Invoice <span id="reviewInvoiceNo"></span></h3>
+        </div>
+        <div style="padding: 24px;">
+          <form id="reviewForm">
+            <input type="hidden" id="reviewInvoiceId">
+            <input type="hidden" id="reviewVendorId">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px;">
+              <div class="form-group">
+                <label class="form-label">Vendor Name</label>
+                <input type="text" id="reviewVendorName" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Vendor Email</label>
+                <input type="email" id="reviewVendorEmail" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Invoice No</label>
+                <input type="text" id="reviewInvoiceNoField" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Invoice Date</label>
+                <input type="text" id="reviewInvoiceDate" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Contract Period</label>
+                <input type="text" id="reviewPeriod" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Status</label>
+                <input type="text" id="reviewStatus" class="form-input" readonly>
+              </div>
+            </div>
+
+            <div style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; background: #FAFAFC; margin-bottom: 20px;">
+              <h4 style="font-size: 13px; font-weight: 700; margin-bottom: 12px; color: var(--text-main);">Accept / Reject Decision</h4>
+              <div style="display: flex; gap: 16px; margin-bottom: 12px; align-items: center;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">
+                  <input type="radio" name="reviewDecision" value="accept" id="decAccept"> Accept
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">
+                  <input type="radio" name="reviewDecision" value="reject" id="decReject"> Reject
+                </label>
+              </div>
+              <div class="form-group" id="rejectRemarksGroup" style="display: none;">
+                <label class="form-label">Rejection Remarks <span style="color:#DC2626;">*</span></label>
+                <textarea id="rejectRemarks" class="form-input" rows="3" placeholder="Reason for rejection&hellip;"></textarea>
+              </div>
+              <div class="form-group" id="approvedDateGroup" style="display: none; margin-top: 10px;">
+                <label class="form-label">Invoice Approved Date</label>
+                <input type="date" id="invoiceApprovedDate" class="form-input">
+              </div>
+            </div>
+
+            <div style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; background: #FAFAFC; margin-bottom: 20px;">
+              <h4 style="font-size: 13px; font-weight: 700; margin-bottom: 12px; color: var(--text-main);">Finance &amp; Payment Details</h4>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                <div class="form-group">
+                  <label class="form-label">Contract Amount Base (₹)</label>
+                  <input type="number" id="finContractAmount" class="form-input" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Taxable Total Amount (₹)</label>
+                  <input type="number" id="finTaxableTotal" class="form-input" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Deduction (₹)</label>
+                  <input type="number" id="finDeduction" class="form-input" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Deduction Remarks</label>
+                  <input type="text" id="finDeductionRemarks" class="form-input" placeholder="Remarks">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Retention (₹)</label>
+                  <input type="number" id="finRetention" class="form-input" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Retention Remarks</label>
+                  <input type="text" id="finRetentionRemarks" class="form-input" placeholder="Remarks">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Amount Paid (₹)</label>
+                  <input type="number" id="finAmountPaid" class="form-input" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Payment UTR</label>
+                  <input type="text" id="finPaymentUtr" class="form-input" placeholder="UTR reference">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Payment Date</label>
+                  <input type="date" id="finPaymentDate" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Finance Status</label>
+                  <select id="finFinanceStatus" class="form-input">
+                    <option value="not_yet_paid">Not Yet Paid</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+              <button type="button" id="reviewSaveBtn" class="btn-primary" style="padding: 10px 24px; font-size: 13.5px; font-weight: 600;">Save Decision &amp; Finance</button>
+              <button type="button" id="reviewDownloadBtn" class="btn-secondary" style="padding: 10px 18px; font-size: 13.5px;">Download Uploaded File</button>
+              <button type="button" id="reviewCloseBtn" class="btn-text" style="padding: 10px 18px; font-size: 13.5px;">Close</button>
+              <span id="reviewMsg" style="font-size: 13px; font-weight: 500; margin-left: auto;"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <script>
+    const token = localStorage.getItem('token');
+    function logout() { localStorage.removeItem('token'); window.location.href = '/login'; }
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+    function formatINR(num) {
+      if (num === null || num === undefined || isNaN(num)) return '₹ 0.00';
+      return '₹ ' + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function statusPill(status) {
+      const map = {
+        pending: { label: 'Submitted · With Finance', cls: 'pill-amber' },
+        approved: { label: 'Approved', cls: 'pill-green' },
+        rejected: { label: 'Rejected', cls: 'pill-red' },
+        paid: { label: 'Paid', cls: 'pill-green' }
+      };
+      const m = map[status] || { label: status, cls: 'pill-amber' };
+      return '<span class="pill ' + m.cls + '" style="font-size: 11px;">' + m.label + '</span>';
+    }
+
+    let invoices = [];
+    let currentInvoice = null;
+
+    const alertBox = document.getElementById('alertBox');
+    function showAlert(msg, type) {
+      alertBox.style.display = 'flex';
+      alertBox.className = '';
+      alertBox.classList.add(type === 'error' ? 'bg-red' : 'bg-green');
+      alertBox.style.background = type === 'error' ? '#FEF2F2' : '#ECFDF5';
+      alertBox.style.border = type === 'error' ? '1px solid #DC2626' : '1px solid #10B981';
+      alertBox.style.color = type === 'error' ? '#991B1B' : '#065F46';
+      alertBox.querySelector ? null : null;
+      alertBox.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px;">' + (type === 'error' ? '<polyline points="20 6 9 17 4 12"></polyline><line x1="18" y1="6" x2="6" y2="18"></line>' : '<polyline points="20 6 9 17 4 12"></polyline>') + '</svg>' + escapeHtml(msg);
+      setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
+    }
+
+    async function loadInvoices() {
+      const tbody = document.getElementById('reviewBody');
+      const filter = document.getElementById('statusFilter').value;
+      try {
+        const url = filter ? '/api/vendor/invoice-ledger/invoices?status=' + filter : '/api/vendor/invoice-ledger/invoices';
+        const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } });
+        if (!res.ok) throw new Error('Failed to load invoices');
+        invoices = await res.json();
+        renderTable();
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: #DC2626; padding: 40px;">Error loading invoices: ' + escapeHtml(e.message) + '</td></tr>';
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('reviewBody');
+      if (!invoices || invoices.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">No invoices found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = invoices.map((inv, i) => {
+        return '<tr>' +
+          '<td style="font-weight: 600; color: var(--muted);">' + (i + 1) + '</td>' +
+          '<td style="font-weight: 700; color: var(--text-main);">' + escapeHtml(inv.vendorName || 'Vendor') + '</td>' +
+          '<td style="font-weight: 700; font-family: monospace; color: var(--primary);">' + escapeHtml(inv.invoiceNo || '-') + '</td>' +
+          '<td style="color: var(--text-secondary); font-family: monospace;">' + (inv.invoiceDate || inv.date || '-') + '</td>' +
+          '<td style="color: var(--text-secondary); font-size: 12.5px;">' + escapeHtml(inv.invoicePeriod || '-') + '</td>' +
+          '<td class="num" style="font-weight: 600; font-family: monospace;">' + formatINR(inv.invoiceBaseAmount || inv.amount || 0) + '</td>' +
+          '<td class="num" style="font-weight: 600; font-family: monospace;">' + formatINR(inv.taxAmount || 0) + '</td>' +
+          '<td class="num" style="font-weight: 700; font-family: monospace; color: var(--text-main);">' + formatINR(inv.amount || 0) + '</td>' +
+          '<td>' + statusPill(inv.status) + '</td>' +
+            '<td style="display: flex; gap: 4px;">' +
+            '<button onclick="openReview(' + JSON.stringify(inv) + ')" class="btn-inspect" style="padding: 4px 8px; font-size: 11px;">Review</button>' +
+            (inv.filePath ? '<a href="/api/vendor/invoice-ledger/invoices/' + inv.id + '/file" class="btn-inspect" style="padding: 4px 8px; font-size: 11px;">File</a>' : '') +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function openReview(inv) {
+      currentInvoice = inv;
+      const card = document.getElementById('reviewFormCard');
+      const form = document.getElementById('reviewForm');
+      card.style.display = 'block';
+
+      document.getElementById('reviewInvoiceId').value = inv.id;
+      document.getElementById('reviewVendorId').value = inv.vendorId;
+      document.getElementById('reviewInvoiceNo').textContent = escapeHtml(inv.invoiceNo || '-');
+      document.getElementById('reviewVendorName').value = inv.vendorName || '-';
+      document.getElementById('reviewVendorEmail').value = inv.vendorEmail || '-';
+      document.getElementById('reviewInvoiceNoField').value = inv.invoiceNo || '-';
+      document.getElementById('reviewInvoiceDate').value = inv.invoiceDate || inv.date || '-';
+      document.getElementById('reviewPeriod').value = inv.invoicePeriod || '-';
+      document.getElementById('reviewStatus').value = inv.status || '-';
+
+      // Finance fields
+      document.getElementById('finContractAmount').value = inv.contractAmount || '';
+      document.getElementById('finTaxableTotal').value = inv.taxableTotalAmount || '';
+      document.getElementById('finDeduction').value = inv.deduction || '';
+      document.getElementById('finDeductionRemarks').value = inv.deductionRemarks || '';
+      document.getElementById('finRetention').value = inv.retention || '';
+      document.getElementById('finRetentionRemarks').value = inv.retentionRemarks || '';
+      document.getElementById('finAmountPaid').value = inv.amountPaid || '';
+      document.getElementById('finPaymentUtr').value = inv.paymentUtr || '';
+      document.getElementById('finPaymentDate').value = inv.paymentDate || '';
+      document.getElementById('finFinanceStatus').value = inv.financeStatus || 'not_yet_paid';
+      document.getElementById('invoiceApprovedDate').value = inv.invoiceApprovedDate || '';
+
+      // Decision radio
+      const radios = document.getElementsByName('reviewDecision');
+      radios.forEach(r => r.checked = false);
+      if (inv.status === 'approved') document.getElementById('decAccept').checked = true;
+      if (inv.status === 'rejected') document.getElementById('decReject').checked = true;
+
+      // Show/hide fields based on current status
+      updateDecisionUI();
+
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('reviewMsg').textContent = '';
+    }
+
+    function updateDecisionUI() {
+      const acceptChecked = document.getElementById('decAccept').checked;
+      const rejectChecked = document.getElementById('decReject').checked;
+      document.getElementById('rejectRemarksGroup').style.display = rejectChecked ? 'block' : 'none';
+      document.getElementById('approvedDateGroup').style.display = acceptChecked ? 'block' : 'none';
+    }
+
+    document.getElementById('decAccept').addEventListener('change', updateDecisionUI);
+    document.getElementById('decReject').addEventListener('change', updateDecisionUI);
+
+    document.getElementById('reviewDownloadBtn').addEventListener('click', function() {
+      if (!currentInvoice || !currentInvoice.filePath) {
+        showAlert('No file uploaded for this invoice.', 'error');
+        return;
+      }
+      window.location.href = '/api/vendor/invoice-ledger/invoices/' + currentInvoice.id + '/file';
+    });
+
+    document.getElementById('reviewCloseBtn').addEventListener('click', function() {
+      document.getElementById('reviewFormCard').style.display = 'none';
+      currentInvoice = null;
+    });
+
+    document.getElementById('reviewSaveBtn').addEventListener('click', async function() {
+      const msg = document.getElementById('reviewMsg');
+      const btn = document.getElementById('reviewSaveBtn');
+      msg.textContent = '';
+      btn.disabled = true;
+
+      const id = document.getElementById('reviewInvoiceId').value;
+      const acceptChecked = document.getElementById('decAccept').checked;
+      const rejectChecked = document.getElementById('decReject').checked;
+
+      if (!acceptChecked && !rejectChecked) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Please select Accept or Reject.';
+        btn.disabled = false;
+        return;
+      }
+
+      if (rejectChecked) {
+        const remarks = document.getElementById('rejectRemarks').value.trim();
+        if (!remarks) {
+          msg.style.color = '#DC2626';
+          msg.textContent = 'Rejection remarks are required.';
+          btn.disabled = false;
+          return;
+        }
+      }
+
+      // Step 1: Save decision (accept/reject)
+      try {
+        const decisionRes = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/decision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({
+            decision: acceptChecked ? 'accept' : 'reject',
+            remarks: rejectChecked ? document.getElementById('rejectRemarks').value.trim() : '',
+            invoiceApprovedDate: acceptChecked ? document.getElementById('invoiceApprovedDate').value || new Date().toISOString().slice(0, 10) : ''
+          })
+        });
+        if (!decisionRes.ok) {
+          const err = await decisionRes.json().catch(() => ({}));
+          throw new Error(err.error || 'Decision failed');
+        }
+      } catch (e) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Decision failed: ' + e.message;
+        btn.disabled = false;
+        return;
+      }
+
+      // Step 2: Save finance details (always send, even if empty)
+      const financeBody = {
+        contractAmount: document.getElementById('finContractAmount').value || null,
+        taxableTotalAmount: document.getElementById('finTaxableTotal').value || null,
+        deduction: document.getElementById('finDeduction').value || null,
+        deductionRemarks: document.getElementById('finDeductionRemarks').value || null,
+        retention: document.getElementById('finRetention').value || null,
+        retentionRemarks: document.getElementById('finRetentionRemarks').value || null,
+        amountPaid: document.getElementById('finAmountPaid').value || null,
+        paymentUtr: document.getElementById('finPaymentUtr').value || null,
+        paymentDate: document.getElementById('finPaymentDate').value || null,
+        financeStatus: document.getElementById('finFinanceStatus').value,
+        invoiceApprovedDate: document.getElementById('invoiceApprovedDate').value || null
+      };
+
+      try {
+        const finRes = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/finance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify(financeBody)
+        });
+        if (!finRes.ok) {
+          const err = await finRes.json().catch(() => ({}));
+          throw new Error(err.error || 'Finance save failed');
+        }
+      } catch (e) {
+        msg.style.color = '#DC2626';
+        msg.textContent = 'Finance save failed: ' + e.message;
+        btn.disabled = false;
+        return;
+      }
+
+      msg.style.color = '#15803D';
+      msg.textContent = (acceptChecked ? 'Invoice accepted.' : 'Invoice rejected.') + ' Finance details saved.';
+      btn.disabled = false;
+      loadInvoices();
+    });
+
+    loadInvoices();
+  </script>
+</body>
+</html>

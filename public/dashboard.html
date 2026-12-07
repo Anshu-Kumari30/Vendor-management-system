@@ -167,16 +167,26 @@
   <script>
     (function() {
       const LOCK_KEY = 'vms_window_lock';
-      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+      const TAB_KEY = 'vms_window_tab_id';
+      let myId = sessionStorage.getItem(TAB_KEY);
+      const isNewTab = !myId;
+      if (isNewTab) {
+        myId = 'T-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        sessionStorage.setItem(TAB_KEY, myId);
+      }
 
       const existingLock = localStorage.getItem(LOCK_KEY);
       if (existingLock && existingLock !== myId) {
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-        return;
+        if (isNewTab) {
+          localStorage.setItem(LOCK_KEY, myId);
+        } else {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return;
+        }
+      } else {
+        localStorage.setItem(LOCK_KEY, myId);
       }
-
-      localStorage.setItem(LOCK_KEY, myId);
 
       setInterval(() => {
         localStorage.setItem('vms_window_heartbeat', Date.now());
@@ -477,7 +487,7 @@
         <!-- Submit Invoice Section (Toggled by + Add Invoice Button) -->
         <div id="inlineInvoiceForm" style="display: none; margin-bottom: 24px;">
           <!-- Card 1: Your payment terms -->
-          <div class="v-invoice-card">
+          <div class="v-invoice-card" id="vendorPaymentTermsCard">
             <div class="v-invoice-card-title">Your payment terms</div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px;">
               <div>
@@ -498,7 +508,7 @@
           </div>
 
           <!-- Card 2: Invoice windows -->
-          <div class="v-invoice-card">
+          <div class="v-invoice-card" id="vendorInvoiceWindowsCard">
             <div class="v-invoice-card-title">Invoice windows</div>
             <div style="overflow-x: auto;">
               <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
@@ -863,28 +873,7 @@
 
     const DEFAULT_CONTRACTS = [];
 
-    const DEFAULT_INVOICES = [
-      {
-        id: 1,
-        invoiceNo: 'INV-2026-SECI-045',
-        invoiceDate: '2026-10-15',
-        period: 'September 2026',
-        baseAmount: 4500000.00,
-        taxAmount: 810000.00,
-        totalAmount: 5310000.00,
-        status: 'Approved & Cleared'
-      },
-      {
-        id: 2,
-        invoiceNo: 'INV-2026-SECI-046',
-        invoiceDate: '2026-11-05',
-        period: 'October 2026',
-        baseAmount: 4850000.00,
-        taxAmount: 873000.00,
-        totalAmount: 5723000.00,
-        status: 'Under Review'
-      }
-    ];
+    const DEFAULT_INVOICES = [];
 
     // Initialize application on load
     document.addEventListener('DOMContentLoaded', function() {
@@ -999,6 +988,12 @@
               if (modInvHeader) modInvHeader.textContent = 'Invoices';
               const modInvSub = document.getElementById('invoicesModuleSub');
               if (modInvSub) modInvSub.textContent = 'Contractor invoice submission, quarterly milestone windows, and disbursement tracking.';
+
+              // Hide "Your payment terms" and "Invoice windows" cards for vendor role
+              const paymentTermsCard = document.getElementById('vendorPaymentTermsCard');
+              if (paymentTermsCard) paymentTermsCard.style.display = 'none';
+              const invoiceWindowsCard = document.getElementById('vendorInvoiceWindowsCard');
+              if (invoiceWindowsCard) invoiceWindowsCard.style.display = 'none';
             }
 
             if (stateProjects && stateProjects.length > 0) renderProjectsTable(stateProjects);
@@ -1007,8 +1002,8 @@
         }
       } catch (e) {}
 
-      // Show Admin Panel link for admin role (header + sidebar)
-      const isAdmin = sessionUser.role === 'admin' || sessionUser.accessLevel === 'head' || sessionUser.showAdminPanel === true;
+      // Show Admin Panel link ONLY for admin role
+      const isAdmin = sessionUser.role === 'admin';
       const headerAdminLink = document.getElementById('headerAdminLink');
       const navAdmin = document.getElementById('navAdminLink');
       if (isAdmin) {
@@ -1266,9 +1261,54 @@
 
                 perfMetricsSection +
 
+                // Contracts for this project (shown directly in expanded row)
+                (function() {
+                  var projectContracts = stateContracts.filter(function(c) {
+                    return String(c.projectId) === String(p.id);
+                  });
+                  if (projectContracts.length > 0) {
+                    var contractsHtml = '<div style="margin-top: 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px;">' +
+                      '<div style="font-weight: 800; font-size: 12px; color: #6B21A8; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.04em;">' +
+                      'Linked Contracts (' + projectContracts.length + ')' +
+                      '</div>' +
+                      '<div style="overflow-x: auto;">' +
+                      '<table style="width: 100%; border-collapse: collapse; font-size: 12px;">' +
+                      '<thead>' +
+                      '<tr style="border-bottom: 1px solid #E2E8F0; text-align: left;">' +
+                      '<th style="padding: 8px 12px; width: 60px;">S. No.</th>' +
+                      '<th style="padding: 8px 12px;">Contract No.</th>' +
+                      '<th style="padding: 8px 12px;">Contract Name</th>' +
+                      '<th style="padding: 8px 12px;">Type</th>' +
+                      '<th style="padding: 8px 12px; text-align: right;">Amount</th>' +
+                      '<th style="padding: 8px 12px;">Status</th>' +
+                      '<th style="padding: 8px 12px; text-align: right;">Action</th>' +
+                      '</tr>' +
+                      '</thead>' +
+                      '<tbody>';
+                    projectContracts.forEach(function(c, ci) {
+                      var statusClass = (c.status || 'Active').toLowerCase() === 'active' || (c.status || '').toLowerCase() === 'compliant' ? 'status-active' : 'status-pending';
+                      contractsHtml += '<tr style="border-bottom: 1px solid #F1F5F9;">' +
+                        '<td style="padding: 10px 12px; font-weight: 700; color: #6B7280;">' + (ci + 1) + '</td>' +
+                        '<td style="padding: 10px 12px;"><strong style="font-family: monospace; color: #4937C7;">' + (c.contractNo || '—') + '</strong></td>' +
+                        '<td style="padding: 10px 12px;">' + (c.contractName || '—') + '</td>' +
+                        '<td style="padding: 10px 12px;"><span style="font-size: 11px; font-weight: 700; background: #E9EEFC; color: #4937C7; padding: 2px 8px; border-radius: 4px;">' + (c.contractType || 'O&M') + '</span></td>' +
+                        '<td style="padding: 10px 12px; text-align: right; font-weight: 600; color: #047857;">' + (c.contractAmount || (c.bgValue ? '₹ ' + (c.bgValue * 10).toFixed(2) + ' Cr' : '—')) + '</td>' +
+                        '<td style="padding: 10px 12px;"><span class="gov-status-pill ' + statusClass + '" style="font-size: 11px;">● ' + (c.status || 'Active') + '</span></td>' +
+                        '<td style="padding: 10px 12px; text-align: right;">' +
+                          '<button type="button" class="btn-view-details" style="font-size: 11px; padding: 4px 10px;" onclick="switchModule(\'contracts\'); toggleContractDetails(' + c.id + ')">View</button>' +
+                        '</td>' +
+                      '</tr>';
+                    });
+                    contractsHtml += '</tbody></table></div></div>';
+                    return contractsHtml;
+                  } else {
+                    return '<div style="margin-top: 16px; padding: 16px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; text-align: center; color: #6B7280;">No contracts linked to this project for your vendor account.</div>';
+                  }
+                })() +
+
                 '<div class="gov-expanded-actions">' +
                   '<button type="button" class="btn-text" style="font-size: 12.5px; color: #3730A3; font-weight: 600;" onclick="switchModule(\'contracts\'); filterContractsForProject(\'' + (p.stationName || '') + '\')">' +
-                    'View Linked Contracts (' + contractCount + ') →' +
+                    'View All in Contracts Tab →' +
                   '</button>' +
                   (!isVendor ? '<button type="button" class="btn-primary-action" style="padding: 6px 14px; font-size: 12px;" onclick="addContractForProject(' + p.id + ')">+ Add Contract to this Project</button>' : '') +
                 '</div>' +
@@ -1414,7 +1454,7 @@
                     (c.scopeExcelFile ? 
                     ('<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Scope &amp; Deliverables</span>' +
-                      '<span class="gov-kv-value"><a href="/uploads/' + c.scopeExcelFile + '" target="_blank" style="color: #059669; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">' + (c.scopeExcelOriginalName || 'Download Excel Sheet') + '</a></span>' +
+                      '<span class="gov-kv-value"><a href="/api/admin/contracts/' + c.id + '/scope-excel/download" style="color: #059669; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">' + (c.scopeExcelOriginalName || 'Download Excel Sheet') + '</a></span>' +
                     '</div>') : '') +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">SLA Target</span>' +
@@ -2294,6 +2334,14 @@
         renderInvoiceWindowsUI();
         renderDashCalendar(currentCalPeriodKey);
         form.scrollIntoView({ behavior: 'smooth' });
+
+        // Hide "Your payment terms" and "Invoice windows" cards for vendor role
+        if (sessionUser && sessionUser.role === 'vendor') {
+          const paymentTermsCard = document.getElementById('vendorPaymentTermsCard');
+          if (paymentTermsCard) paymentTermsCard.style.display = 'none';
+          const invoiceWindowsCard = document.getElementById('vendorInvoiceWindowsCard');
+          if (invoiceWindowsCard) invoiceWindowsCard.style.display = 'none';
+        }
       }
     }
 
@@ -2491,6 +2539,10 @@
       renderDashComplianceContracts();
     }
 
+    function dashIsAcceptor() {
+      return !!(sessionUser && (sessionUser.role === 'admin' || sessionUser.role === 'acceptor'));
+    }
+
     function renderDashComplianceContracts() {
       const container = document.getElementById('dashContractsComplianceContainer');
       if (!container) return;
@@ -2567,6 +2619,7 @@
               '</table>' +
             '</div>' +
 
+            (dashIsAcceptor() ?
             '<div class="comp-save-bar">' +
               '<div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">' +
                 '<span id="dash_summary_' + c.id + '" style="font-size: 13px; font-weight: 600; color: #1E293B;">Loading requirements...</span>' +
@@ -2578,7 +2631,7 @@
               '<button type="button" id="dash_btnSave_' + c.id + '" class="btn-primary" style="padding: 8px 18px; font-size: 13.5px;" onclick="saveDashMonthlyRequirement(' + c.id + ')">' +
                 '<span>Save List</span>' +
               '</button>' +
-            '</div>' +
+            '</div>' : '') +
 
             '<div id="dash_msg_' + c.id + '" class="form-status-banner" style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-bottom: none;"></div>' +
           '</div>' +
@@ -2749,7 +2802,10 @@
             '</div>' +
             remarksHtml + reviewedByHtml;
         } else if (sub) {
-          subMarkup = '<a href="/uploads/' + sub.filename + '" target="_blank" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>';
+          const submissionId = acc ? acc.id : null;
+          subMarkup = submissionId
+            ? '<a href="/api/admin/compliance/submissions/' + submissionId + '/download" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>'
+            : '<a href="/uploads/' + sub.filename + '" target="_blank" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>';
         } else if (isChecked) {
           subMarkup = '<div style="display: flex; align-items: center; gap: 6px;"><span class="badge-pending">Pending Submission</span><button type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 11px;" onclick="uploadVendorDocDash(' + contractId + ', \'' + snoStr + '\')">Upload</button></div>';
         } else {
@@ -2772,6 +2828,7 @@
     function updateDashSummary(contractId) {
       const state = dashCompState[contractId];
       if (!state) return;
+      if (!dashIsAcceptor()) return;
 
       const checkboxes = document.querySelectorAll('.dash_check_' + contractId);
       let count = 0;
@@ -3042,6 +3099,7 @@
               '</table>' +
             '</div>' +
 
+            (dashIsAcceptor() ?
             '<div class="comp-save-bar">' +
               '<div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">' +
                 '<span id="dash_hrir_summary_' + c.id + '" style="font-size: 13px; font-weight: 600; color: #1E293B;">Loading requirements...</span>' +
@@ -3053,7 +3111,7 @@
               '<button type="button" id="dash_hrir_btnSave_' + c.id + '" class="btn-primary" style="padding: 8px 18px; font-size: 13.5px;" onclick="saveDashHrIrMonthlyRequirement(' + c.id + ')">' +
                 '<span>Save List</span>' +
               '</button>' +
-            '</div>' +
+            '</div>' : '') +
 
             '<div id="dash_hrir_msg_' + c.id + '" class="form-status-banner" style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-bottom: none;"></div>' +
           '</div>' +
@@ -3241,10 +3299,16 @@
             '<span style="font-size:10px;font-weight:700;color:' + statusColor + ';">' + statusLabel + attempts + '</span>' +
             '</div>' + remarksHtml;
         } else if (sub && sub.filename) {
-          subHtml = '<a href="' + (sub.url || ('/uploads/' + sub.filename)) + '" target="_blank" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
-            '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10B981;"></span>' +
-            (sub.originalFilename || sub.filename) +
-          '</a>';
+          const submissionId = acc ? acc.id : null;
+          subHtml = submissionId
+            ? '<a href="/api/admin/compliance/submissions/' + submissionId + '/download" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
+                '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10B981;"></span>' +
+                (sub.originalFilename || sub.filename) +
+              '</a>'
+            : '<a href="' + (sub.url || ('/uploads/' + sub.filename)) + '" target="_blank" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
+                '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10B981;"></span>' +
+                (sub.originalFilename || sub.filename) +
+              '</a>';
         } else if (isChecked) {
           subHtml = '<div style="display: flex; align-items: center; gap: 6px;">' +
             '<span style="font-size: 11.5px; color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; padding: 2px 6px; border-radius: 4px; font-weight: 600;">Pending</span>' +
@@ -3270,6 +3334,7 @@
     function updateDashHrIrSummary(contractId) {
       const state = dashHrIrState[contractId];
       if (!state) return;
+      if (!dashIsAcceptor()) return;
 
       const checkboxes = document.querySelectorAll('.dash_hrir_check_' + contractId);
       let count = 0;

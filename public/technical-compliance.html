@@ -63,6 +63,26 @@
       font-weight: 600;
       display: inline-block;
     }
+    .badge-approved {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .badge-rejected {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FCA5A5;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-block;
+    }
   </style>
 </head>
 <body class="standalone-page-body">
@@ -70,16 +90,26 @@
   <script>
     (function() {
       const LOCK_KEY = 'vms_window_lock';
-      const myId = Date.now() + '-' + Math.random().toString(36).slice(2);
+      const TAB_KEY = 'vms_window_tab_id';
+      let myId = sessionStorage.getItem(TAB_KEY);
+      const isNewTab = !myId;
+      if (isNewTab) {
+        myId = 'T-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        sessionStorage.setItem(TAB_KEY, myId);
+      }
 
       const existingLock = localStorage.getItem(LOCK_KEY);
       if (existingLock && existingLock !== myId) {
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-        return;
+        if (isNewTab) {
+          localStorage.setItem(LOCK_KEY, myId);
+        } else {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+          return;
+        }
+      } else {
+        localStorage.setItem(LOCK_KEY, myId);
       }
-
-      localStorage.setItem(LOCK_KEY, myId);
 
       setInterval(() => {
         localStorage.setItem('vms_window_heartbeat', Date.now());
@@ -130,7 +160,7 @@
         <span class="form-badge-pill">Technical Audit Matrix</span>
         <h1 class="form-page-title">Technical Compliance &amp; Contract Deliverables</h1>
         <p class="form-page-desc">
-          Review contracts under management, select monthly compliance deliverables as defined in the Contract Agreement (CA) or uploaded Scope Sheet, and click <strong>Save List</strong>. Vendors submit documents against the saved list each month.
+          Acceptor/Admin: select mandatory deliverables per contract year &amp; month and <strong>Save List</strong>. Vendors then upload documents against mandatory items. Acceptor reviews and <strong>approves or rejects</strong> each vendor submission.
         </p>
       </div>
 
@@ -159,8 +189,24 @@
     // State cache: { [contractId]: { currentYear, currentMonth, requirementsCache: { [year_month]: [] }, submissionsCache: {} } }
     const contractState = {};
     let allContracts = [];
-    // Per-contract uploaded HR/Clearance Excel deliverables: { [contractId]: { file: {...}, deliverables: [...] } }
-    const complianceUploadedData = {};
+
+    // Role detection from JWT token
+    function getUserRole() {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return 'vendor';
+        const payload = token.split('.')[1];
+        if (!payload) return 'vendor';
+        const decoded = JSON.parse(atob(payload));
+        return decoded.role || decoded.user_role || 'vendor';
+      } catch (e) {
+        return 'vendor';
+      }
+    }
+    function isAcceptorOrAdmin(role) {
+      return role === 'acceptor' || role === 'admin';
+    }
+    // Per-contract uploaded HR/Clearance Excel deliverables: { [contractId]: { file: {...}, deliverables: [] } }
 
     document.addEventListener('DOMContentLoaded', () => {
       loadComplianceContracts();
@@ -293,7 +339,9 @@
         selectedYear: initialYear,
         selectedMonth: initialMonth,
         requirements: {},
-        submissions: {}
+        submissions: {},
+        approvals: {},
+        submissionRecords: {}
       };
     }
 
@@ -303,6 +351,8 @@
       const endD = new Date(c.endDate || '2026-12-31');
       const startYear = isNaN(startD.getFullYear()) ? 2024 : startD.getFullYear();
       const endYear = isNaN(endD.getFullYear()) ? 2026 : endD.getFullYear();
+      const role = getUserRole();
+      const isAcceptor = isAcceptorOrAdmin(role);
 
       // Generate Year Options
       let yearOptions = '';
@@ -356,31 +406,6 @@
               </div>
             </div>
 
-            <!-- Excel Upload for HR/Clearance Required Document List -->
-            <div class="comp-excel-upload" style="margin-bottom: 20px;">
-              <div class="form-group-clean" style="margin-bottom: 10px;">
-                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Upload HR/Clearance Required Document List (Excel .xlsx / .xls / .csv)</label>
-                <input type="file" id="complianceExcelInput_${c.id}" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleComplianceExcelSelect(${c.id}, this)">
-                <div class="excel-dropzone" onclick="document.getElementById('complianceExcelInput_${c.id}').click()">
-                  <div class="excel-icon-wrap">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><line x1="10" y1="9" x2="14" y2="9"></line></svg>
-                  </div>
-                  <div>
-                    <span style="font-weight: 700; color: #047857; font-size: 14px;">Click to Browse or Drop Excel Sheet</span>
-                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 2px;">Format: s.no, document name, document number</span>
-                  </div>
-                </div>
-                <div id="complianceExcelBadge_${c.id}" class="excel-attached-badge" style="margin-top: 8px;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="background: #10B981; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px;">EXCEL</span>
-                    <span id="complianceAttachedFileName_${c.id}" style="font-size: 13px; font-weight: 600; color: #065F46;">filename.xlsx</span>
-                    <span id="complianceAttachedFileSize_${c.id}" style="font-size: 12px; color: #047857;">(0 KB)</span>
-                  </div>
-                  <button type="button" onclick="removeComplianceExcelFile(${c.id})" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 600;">Remove</button>
-                </div>
-              </div>
-            </div>
-
             <!-- Deliverables Table -->
             <div style="overflow-x: auto;">
               <table class="comp-table">
@@ -402,7 +427,8 @@
               </table>
             </div>
 
-            <!-- Save Bar -->
+            <!-- Save Bar (Acceptor/Admin/HOD only) -->
+            ${isAcceptor ? `
             <div class="comp-save-bar">
               <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                 <span id="summary_${c.id}" style="font-size: 13.5px; font-weight: 600; color: #1E293B;">
@@ -418,6 +444,13 @@
                 <span>Save List</span>
               </button>
             </div>
+            ` : `
+            <div class="comp-save-bar" style="padding-top: 10px;">
+              <span id="summary_${c.id}" style="font-size: 13.5px; font-weight: 600; color: #1E293B;">
+                ${role === 'vendor' ? 'Upload documents for mandatory items above.' : 'Loading requirement state...'}
+              </span>
+            </div>
+            `}
 
             <!-- Feedback Toast Message -->
             <div id="msg_${c.id}" class="form-status-banner" style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-bottom: none;"></div>
@@ -519,6 +552,17 @@
           state.requirements[key] = state.requirements[key] || [];
           state.submissions[key] = state.submissions[key] || {};
         }
+
+        // Fetch authoritative ComplianceSubmission records (status/remarks/id) for this contract/month
+        state.submissionRecords[key] = {};
+        try {
+          const subEndpoint = isAcceptorOrAdmin(getUserRole()) ? '/api/compliance/submissions' : '/api/compliance/submissions/vendor';
+          const subRes = await fetch(`${subEndpoint}?contractId=${contractId}&year=${year}&month=${month}&type=technical`, { headers });
+          if (subRes.ok) {
+            const subs = await subRes.json();
+            (subs || []).forEach(s => { state.submissionRecords[key][String(s.sno)] = s; });
+          }
+        } catch (_) {}
       } catch (e) {
         console.warn('Error fetching requirements:', e);
         state.requirements[key] = state.requirements[key] || [];
@@ -532,10 +576,13 @@
       const state = contractState[contractId];
       if (!state) return;
 
+      const role = getUserRole();
+      const isAcceptor = isAcceptorOrAdmin(role);
       const c = state.contract;
       const key = state.selectedYear + '_' + state.selectedMonth;
       const requiredKeys = state.requirements[key] || [];
       const submissions = state.submissions[key] || {};
+      const approvals = state.approvals[key] || {};
 
       const tbody = document.getElementById('deliverablesBody_' + contractId);
       if (!tbody) return;
@@ -546,27 +593,92 @@
         const snoStr = String(item.sno || (idx + 1));
         const isChecked = requiredKeys.includes(snoStr);
         const sub = submissions[snoStr] || null;
+        const approvalStatus = approvals[snoStr] || null;
 
         let statusBadge = isChecked
           ? `<span class="badge-comp-req">Mandatory for ${MONTH_SHORT[state.selectedMonth - 1]}</span>`
           : `<span class="badge-comp-opt">Not required this month</span>`;
 
         let vendorSubmissionMarkup = '';
+        const rec = state.submissionRecords[key]?.[snoStr] || null;
+        const submittedAt = sub ? sub.uploadedAt : null;
+        const dateLabel = submittedAt
+          ? `<span style="font-size: 11px; color: #64748b; white-space: nowrap;">Submitted ${new Date(submittedAt).toLocaleDateString()}</span>`
+          : '';
+
         if (sub) {
-          vendorSubmissionMarkup = `
-            <a href="/uploads/${sub.filename}" target="_blank" class="badge-submitted">
-              ${sub.originalFilename || 'Uploaded Document'}
-            </a>
-          `;
+          const fileName = sub.originalFilename || 'Uploaded Document';
+          const recStatus = rec ? rec.status : null;
+          const recRemarks = rec ? rec.remarks : null;
+          const submissionId = rec ? rec.id : null;
+
+          let fileLink = submissionId
+            ? `<a href="/api/admin/compliance/submissions/${submissionId}/download" class="badge-submitted" style="white-space: nowrap;">${fileName}</a>`
+            : `<a href="/uploads/${sub.filename}" target="_blank" class="badge-submitted" style="white-space: nowrap;">${fileName}</a>`;
+
+          if (isAcceptor) {
+            let actionBtns = '';
+            if (recStatus === null || recStatus === 'pending') {
+              actionBtns = `
+                <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px; background:#2563eb;color:#fff;margin-right:6px;" onclick="approveDoc(${contractId}, '${snoStr}', 'approved')">Approve</button>
+                <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px; background:#dc2626;color:#fff;" onclick="approveDoc(${contractId}, '${snoStr}', 'rejected')">Reject</button>
+              `;
+            } else if (recStatus === 'accepted') {
+              actionBtns = `<span class="badge-approved" style="font-size: 11px;">Approved ✓</span>`;
+            } else if (recStatus === 'rejected') {
+              actionBtns = `<span class="badge-rejected" style="font-size: 11px;">Rejected ✗</span>`;
+            }
+
+            vendorSubmissionMarkup = `
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                ${fileLink}
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  ${dateLabel}
+                  <span style="font-size: 11px;">${recStatus === 'accepted' ? 'Approved' : recStatus === 'rejected' ? 'Rejected' : 'Awaiting Approval'}</span>
+                  ${actionBtns}
+                  ${recRemarks ? `<span class="badge-rejected" style="font-size: 11px; font-style: italic;">Remarks: ${recRemarks}</span>` : ''}
+                </div>
+              </div>
+            `;
+          } else {
+            // Vendor view
+            let vendorActions = '';
+            if (recStatus === 'rejected') {
+              vendorActions = `
+                <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px; background:#2563eb;color:#fff;" onclick="uploadVendorDoc(${contractId}, '${snoStr}')">Re-submit</button>
+                ${recRemarks ? `<span class="badge-rejected" style="font-size: 11px; font-style: italic;">Rejected: ${recRemarks}</span>` : ''}
+              `;
+            } else if (recStatus === 'accepted') {
+              vendorActions = `<span class="badge-approved" style="font-size: 11px;">Approved ✓</span>`;
+            } else if (recStatus === 'pending') {
+              vendorActions = `<span class="badge-submitted" style="font-size: 11px;">Submitted - Awaiting Approval</span>`;
+            } else {
+              vendorActions = `<button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px;" onclick="uploadVendorDoc(${contractId}, '${snoStr}')">Upload</button>`;
+            }
+
+            vendorSubmissionMarkup = `
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                ${fileLink}
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  ${dateLabel}
+                  ${vendorActions}
+                </div>
+              </div>
+            `;
+          }
         } else if (isChecked) {
-          vendorSubmissionMarkup = `
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span class="badge-pending">Pending Submission</span>
-              <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px;" onclick="uploadVendorDoc(${contractId}, '${snoStr}')">
-                Upload
-              </button>
-            </div>
-          `;
+          if (isAcceptor) {
+            vendorSubmissionMarkup = `<span class="badge-pending">Pending Vendor Submission</span>`;
+          } else {
+            vendorSubmissionMarkup = `
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge-pending">Pending Submission</span>
+                <button type="button" class="btn-form-secondary" style="padding: 4px 10px; font-size: 11px;" onclick="uploadVendorDoc(${contractId}, '${snoStr}')">
+                  Upload
+                </button>
+              </div>
+            `;
+          }
         } else {
           vendorSubmissionMarkup = `<span style="color: #94A3B8; font-size: 12.5px;">—</span>`;
         }
@@ -746,6 +858,55 @@
         }
       };
       input.click();
+    }
+
+    async function approveDoc(contractId, sno, status) {
+      const state = contractState[contractId];
+      if (!state) return;
+      const key = state.selectedYear + '_' + state.selectedMonth;
+      const rec = state.submissionRecords[key]?.[String(sno)] || null;
+      if (!rec || !rec.id) {
+        alert('No submission record found for this item.');
+        return;
+      }
+
+      let remarks = '';
+      if (status === 'rejected') {
+        remarks = prompt('Enter rejection remarks (required):');
+        if (remarks === null) return;
+        if (!remarks.trim()) { alert('Remarks are required to reject.'); return; }
+      }
+
+      const btnMsg = status === 'approved' ? 'Approving...' : 'Rejecting...';
+      try {
+        const token = localStorage.getItem('token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        const endpoint = status === 'approved' ? 'accept' : 'reject';
+        const res = await fetch(`/api/compliance/submissions/${rec.id}/${endpoint}`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ remarks })
+        });
+
+        const result = await res.json().catch(() => ({}));
+        if (res.ok) {
+          if (!state.submissionRecords[key]) state.submissionRecords[key] = {};
+          state.submissionRecords[key][String(sno)] = Object.assign({}, state.submissionRecords[key][String(sno)], {
+            status: status === 'approved' ? 'accepted' : 'rejected',
+            remarks: status === 'rejected' ? remarks : (state.submissionRecords[key][String(sno)] && state.submissionRecords[key][String(sno)].remarks) || null,
+            reviewedBy: result.submission ? result.submission.reviewedBy : null,
+            reviewedAt: result.submission ? result.submission.reviewedAt : null
+          });
+          alert(`Document #${sno} ${status === 'approved' ? 'approved' : 'rejected'} successfully.`);
+          renderDeliverablesTable(contractId);
+        } else {
+          alert(result.error || 'Failed to update approval status.');
+        }
+      } catch (e) {
+        alert('Server error: ' + e.message);
+      }
     }
 
     function logout() {

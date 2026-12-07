@@ -19,6 +19,8 @@ const User = sequelize.define('User', {
     defaultValue: 'edit'
   },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
+  reset_token: { type: DataTypes.STRING, allowNull: true },
+  reset_token_expires: { type: DataTypes.DATE, allowNull: true },
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, {
