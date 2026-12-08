@@ -1015,6 +1015,55 @@
       }
     }
 
+    async function approveComplianceSub(subId, contractId, type) {
+      const remEl = document.getElementById('rem_' + type + '_' + subId);
+      const finalRemarks = (remEl && remEl.value.trim()) ? remEl.value.trim() : 'N/A';
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch('/api/admin/compliance/submissions/' + subId + '/accept', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ remarks: finalRemarks })
+        });
+        if (res.ok) {
+          if (type === 'hrir') await renderDashHrIrDeliverablesTable(contractId);
+          else await renderDashDeliverablesTable(contractId);
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to approve document');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function rejectComplianceSub(subId, contractId, type) {
+      const remEl = document.getElementById('rem_' + type + '_' + subId);
+      const remarks = remEl ? remEl.value.trim() : '';
+      if (!remarks) {
+        alert('Please enter rejection remarks in the Remarks field before rejecting.');
+        if (remEl) remEl.focus();
+        return;
+      }
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch('/api/admin/compliance/submissions/' + subId + '/reject', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ remarks: remarks })
+        });
+        if (res.ok) {
+          if (type === 'hrir') await renderDashHrIrDeliverablesTable(contractId);
+          else await renderDashDeliverablesTable(contractId);
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to reject document');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
     function logout() {
       localStorage.removeItem('token');
       window.location.href = '/login';
@@ -1363,6 +1412,8 @@
       contracts.forEach(function(c, idx) {
         const isExpanded = expandedContractId === c.id;
         const statusClass = (c.status || 'Active').toLowerCase() === 'active' || (c.status || '').toLowerCase() === 'compliant' ? 'status-active' : 'status-pending';
+        const matchedProject = (stateProjects || []).find(function(p) { return String(p.id) === String(c.projectId); });
+        const resolvedProjectName = c.projectName || (matchedProject ? (matchedProject.stationName || matchedProject.tenderNo) : null) || ((stateProjects && stateProjects.length === 1) ? (stateProjects[0].stationName || stateProjects[0].tenderNo) : '—');
 
         html += '<tr class="gov-table-row ' + (isExpanded ? 'row-active' : '') + '">' +
           '<td style="font-weight: 700; color: #6B7280;">' + (idx + 1) + '</td>' +
@@ -1371,7 +1422,7 @@
             (c.poNo ? '<div style="font-size: 11px; color: #6B7280;">PO: ' + c.poNo + '</div>' : '') +
           '</td>' +
           '<td>' +
-            '<strong style="color: #1F2937;">' + (c.projectName || 'Associated Solar Station') + '</strong>' +
+            '<strong style="color: #1F2937;">' + resolvedProjectName + '</strong>' +
             (c.contractName ? '<div style="font-size: 11.5px; color: #6B7280;">' + c.contractName + '</div>' : '') +
           '</td>' +
           '<td>' +
@@ -1421,7 +1472,7 @@
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Project Name</span>' +
-                      '<span class="gov-kv-value">' + (c.projectName || 'Solar Project Asset') + '</span>' +
+                      '<span class="gov-kv-value">' + resolvedProjectName + '</span>' +
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Contract Type</span>' +
@@ -2613,6 +2664,7 @@
                     '<th style="width: 160px;">Document Number</th>' +
                     '<th style="width: 190px;">Monthly Status</th>' +
                     '<th style="width: 210px;">Vendor Submission</th>' +
+                    '<th style="width: 220px;">Remarks / Revision Sheet</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody id="dash_delivBody_' + c.id + '"></tbody>' +
@@ -2765,6 +2817,11 @@
       if (!tbody) return;
 
       const deliverables = c.deliverables || [];
+      if (deliverables.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748B;padding:24px;">No Scope of Work &amp; Deliverables Sheet uploaded for this contract.</td></tr>';
+        updateDashSummary(contractId);
+        return;
+      }
 
       // Fetch acceptance status for this month
       let submissionStatusMap = {};
@@ -2772,7 +2829,11 @@
         const token = localStorage.getItem('token');
         const headers = {};
         if (token) headers['Authorization'] = 'Bearer ' + token;
-        const res = await fetch('/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + state.selectedYear + '&month=' + state.selectedMonth + '&type=technical', { headers });
+        const isVendorRole = sessionUser && sessionUser.role === 'vendor';
+        const subUrl = isVendorRole
+          ? '/api/admin/compliance/submissions/vendor?contractId=' + contractId + '&year=' + state.selectedYear + '&month=' + state.selectedMonth + '&type=technical'
+          : '/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + state.selectedYear + '&month=' + state.selectedMonth + '&type=technical';
+        const res = await fetch(subUrl, { headers });
         if (res.ok) {
           const subs = await res.json();
           subs.forEach(s => { submissionStatusMap[String(s.sno)] = s; });
@@ -2789,23 +2850,45 @@
           ? ('<span class="badge-comp-req">Mandatory for ' + DASH_MONTH_SHORT[state.selectedMonth - 1] + '</span>')
           : '<span class="badge-comp-opt">Not required this month</span>';
 
+        const isVendorUser = sessionUser && sessionUser.role === 'vendor';
+        const canApprove = sessionUser && ['approver', 'acceptor', 'admin', 'hod', 'reviewer', 'checker'].includes(sessionUser.role);
         let subMarkup = '';
+        let remarksColHtml = '<span style="color:#94A3B8;font-size:12px;">—</span>';
         if (acc) {
           const statusColor = acc.status === 'accepted' ? '#047857' : (acc.status === 'rejected' ? '#DC2626' : '#D97706');
-          const statusLabel = acc.status === 'accepted' ? 'ACCEPTED' : (acc.status === 'rejected' ? 'REJECTED' : 'PENDING');
-          const attempts = acc.submissionCount > 1 ? ' (' + acc.submissionCount + 'x submitted)' : '';
-          const remarksHtml = acc.remarks ? '<br><span style="font-size:11px;color:#6B7280;">Remarks: ' + escapeHtml(acc.remarks) + '</span>' : '';
-          const reviewedByHtml = acc.reviewedBy ? '<br><span style="font-size:11px;color:#6B7280;">By ' + escapeHtml(acc.reviewedBy) + '</span>' : '';
+          const statusLabel = acc.status === 'accepted' ? 'APPROVED' : (acc.status === 'rejected' ? 'REJECTED' : 'PENDING');
+          const attempts = acc.submissionCount > 1 ? ' (Rev #' + acc.submissionCount + ')' : ' (Rev #1)';
+          const subDateStr = acc.submittedAt ? new Date(acc.submittedAt).toLocaleDateString('en-IN') : (sub && sub.uploadedAt ? new Date(sub.uploadedAt).toLocaleDateString('en-IN') : '');
+          const dateHtml = subDateStr ? '<div style="font-size:11px;color:#475569;">Submitted: ' + subDateStr + '</div>' : '';
+          const fileLinkHtml = (acc.originalFilename || (sub && sub.originalFilename))
+            ? '<div><a href="/api/admin/compliance/submissions/' + acc.id + '/download" target="_blank" style="font-size:11.5px;color:#4937C7;font-weight:600;text-decoration:underline;">' + escapeHtml(acc.originalFilename || sub.originalFilename) + '</a></div>'
+            : '';
+          const reuploadBtn = (acc.status === 'rejected' && isVendorUser)
+            ? '<button type="button" class="btn-secondary" style="margin-top:4px;padding:2px 8px;font-size:11px;border-color:#DC2626;color:#DC2626;" onclick="uploadVendorDocDash(' + contractId + ', \'' + snoStr + '\')">Re-upload</button>'
+            : '';
+          const approveBtns = (canApprove && acc.status === 'pending')
+            ? '<div style="display:flex;gap:4px;margin-top:4px;">' +
+                '<button type="button" style="padding:2px 8px;font-size:11px;font-weight:600;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;" onclick="approveComplianceSub(' + acc.id + ', ' + contractId + ', \'technical\')">Approve</button>' +
+                '<button type="button" style="padding:2px 8px;font-size:11px;font-weight:600;background:#DC2626;color:#fff;border:none;border-radius:4px;cursor:pointer;" onclick="rejectComplianceSub(' + acc.id + ', ' + contractId + ', \'technical\')">Reject</button>' +
+              '</div>'
+            : '';
           subMarkup = '<div style="display:flex;align-items:center;gap:6px;">' +
             '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + statusColor + ';"></span>' +
             '<span style="font-size:11px;font-weight:700;color:' + statusColor + ';">' + statusLabel + attempts + '</span>' +
             '</div>' +
-            remarksHtml + reviewedByHtml;
+            fileLinkHtml + dateHtml + reuploadBtn + approveBtns;
+
+          if (canApprove && acc.status === 'pending') {
+            remarksColHtml = '<input type="text" id="rem_technical_' + acc.id + '" placeholder="Remarks (N/A if approved)" style="width:100%;box-sizing:border-box;padding:5px 8px;font-size:11.5px;border:1px solid #CBD5E1;border-radius:4px;">';
+          } else {
+            const revText = acc.remarks ? escapeHtml(acc.remarks) : (acc.status === 'accepted' ? 'N/A' : '—');
+            const revBy = acc.reviewedBy ? '<div style="font-size:10.5px;color:#64748B;margin-top:2px;">By ' + escapeHtml(acc.reviewedBy) + '</div>' : '';
+            remarksColHtml = '<div style="font-size:11.5px;font-weight:600;color:' + statusColor + ';">' + revText + '</div>' + revBy;
+          }
         } else if (sub) {
-          const submissionId = acc ? acc.id : null;
-          subMarkup = submissionId
-            ? '<a href="/api/admin/compliance/submissions/' + submissionId + '/download" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>'
-            : '<a href="/uploads/' + sub.filename + '" target="_blank" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>';
+          const subDateStr = sub.uploadedAt ? new Date(sub.uploadedAt).toLocaleDateString('en-IN') : '';
+          const dateHtml = subDateStr ? '<div style="font-size:11px;color:#475569;">Submitted: ' + subDateStr + '</div>' : '';
+          subMarkup = '<a href="/uploads/' + sub.filename + '" target="_blank" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>' + dateHtml;
         } else if (isChecked) {
           subMarkup = '<div style="display: flex; align-items: center; gap: 6px;"><span class="badge-pending">Pending Submission</span><button type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 11px;" onclick="uploadVendorDocDash(' + contractId + ', \'' + snoStr + '\')">Upload</button></div>';
         } else {
@@ -2819,6 +2902,7 @@
           '<td style="font-family: monospace; color: #4937C7; font-weight: 600;">' + (item.docNumber || '—') + '</td>' +
           '<td>' + statusBadge + '</td>' +
           '<td>' + subMarkup + '</td>' +
+          '<td>' + remarksColHtml + '</td>' +
         '</tr>';
       }).join('');
 
@@ -3093,6 +3177,7 @@
                     '<th style="width: 160px;">Document Number</th>' +
                     '<th style="width: 190px;">Monthly Status</th>' +
                     '<th style="width: 210px;">Vendor Submission</th>' +
+                    '<th style="width: 220px;">Remarks / Revision Sheet</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody id="dash_hrir_delivBody_' + c.id + '"></tbody>' +
@@ -3245,20 +3330,14 @@
 
       const list = (state.contract && state.contract.deliverables && state.contract.deliverables.length > 0)
         ? state.contract.deliverables
-        : [
-            { sno: '1', docName: 'Valid license under Contract Labour Act (CLRA)', docNumber: 'HR-CLRA-01' },
-            { sno: '2', docName: 'Minimum wages paid (as applicable)', docNumber: 'HR-MWP-02' },
-            { sno: '3', docName: 'Compliance of Payment of Wages Act (Payment date 07th of every month)', docNumber: 'HR-PWA-03' },
-            { sno: '4', docName: 'Copy of Minimum Wage Order available (Classification of City Duly Highlighted)', docNumber: 'HR-MWO-04' },
-            { sno: '5', docName: 'Compliance under ESIC Act (Contribution History and Payment Challan)', docNumber: 'HR-ESIC-05' },
-            { sno: '6', docName: 'Compliance under EPFO Act (Electronic Challan Return - ECR & Payment Confirmation)', docNumber: 'HR-EPFO-06' },
-            { sno: '7', docName: 'Attendance & Wage Register (Form B & Muster Roll)', docNumber: 'HR-ATT-07' },
-            { sno: '8', docName: 'Register of Deductions / Fines (Form C)', docNumber: 'HR-DED-08' },
-            { sno: '9', docName: 'Register of Overtime (Form D)', docNumber: 'HR-OT-09' }
-          ];
-
+        : [];
       const tbody = document.getElementById('dash_hrir_delivBody_' + contractId);
       if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748B;padding:24px;">No HR / IR Clearance Required Document List uploaded for this contract.</td></tr>';
+        updateDashHrIrSummary(contractId);
+        return;
+      }
 
       const mName = DASH_MONTH_NAMES[month - 1];
 
@@ -3268,7 +3347,11 @@
         const token = localStorage.getItem('token');
         const headers = {};
         if (token) headers['Authorization'] = 'Bearer ' + token;
-        const res = await fetch('/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + year + '&month=' + month + '&type=hrir', { headers });
+        const isVendorRole = sessionUser && sessionUser.role === 'vendor';
+        const subUrl = isVendorRole
+          ? '/api/admin/compliance/submissions/vendor?contractId=' + contractId + '&year=' + year + '&month=' + month + '&type=hrir'
+          : '/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + year + '&month=' + month + '&type=hrir';
+        const res = await fetch(subUrl, { headers });
         if (res.ok) {
           const subs = await res.json();
           subs.forEach(s => { hrirSubmissionStatusMap[String(s.sno)] = s; });
@@ -3287,28 +3370,40 @@
           reqBadge = '<span style="color: #94A3B8; font-size: 12px;">Optional</span>';
         }
 
+        const isVendorUser = sessionUser && sessionUser.role === 'vendor';
+        const canApprove = sessionUser && ['approver', 'acceptor', 'admin', 'hod', 'reviewer', 'checker'].includes(sessionUser.role);
         let subHtml = '';
         const acc = hrirSubmissionStatusMap[itemKey];
         if (acc) {
           const statusColor = acc.status === 'accepted' ? '#047857' : (acc.status === 'rejected' ? '#DC2626' : '#D97706');
-          const statusLabel = acc.status === 'accepted' ? 'ACCEPTED' : (acc.status === 'rejected' ? 'REJECTED' : 'PENDING');
+          const statusLabel = acc.status === 'accepted' ? 'APPROVED' : (acc.status === 'rejected' ? 'REJECTED' : 'PENDING');
           const attempts = acc.submissionCount > 1 ? ' (' + acc.submissionCount + 'x)' : '';
-          const remarksHtml = acc.remarks ? '<br><span style="font-size:10px;color:#6B7280;">Remarks: ' + escapeHtml(acc.remarks) + '</span>' : '';
+          const subDateStr = acc.submittedAt ? new Date(acc.submittedAt).toLocaleDateString('en-IN') : (sub && sub.uploadedAt ? new Date(sub.uploadedAt).toLocaleDateString('en-IN') : '');
+          const dateHtml = subDateStr ? '<div style="font-size:10.5px;color:#475569;">Submitted: ' + subDateStr + '</div>' : '';
+          const fileLinkHtml = (acc.originalFilename || (sub && sub.originalFilename))
+            ? '<div><a href="/api/admin/compliance/submissions/' + acc.id + '/download" target="_blank" style="font-size:11px;color:#4937C7;font-weight:600;text-decoration:underline;">' + escapeHtml(acc.originalFilename || (sub && sub.originalFilename)) + '</a></div>'
+            : '';
+          const remarksHtml = acc.remarks ? '<div style="font-size:10.5px;color:#DC2626;font-weight:600;">Remarks: ' + escapeHtml(acc.remarks) + '</div>' : '';
+          const reuploadBtn = (acc.status === 'rejected' && isVendorUser)
+            ? '<button type="button" class="btn-secondary" style="margin-top:4px;padding:2px 7px;font-size:10.5px;border-color:#DC2626;color:#DC2626;" onclick="uploadVendorDocDashHrIr(' + contractId + ', \'' + itemKey + '\')">Re-upload</button>'
+            : '';
+          const approveBtns = (canApprove && acc.status === 'pending')
+            ? '<div style="display:flex;gap:4px;margin-top:4px;">' +
+                '<button type="button" style="padding:2px 7px;font-size:10.5px;font-weight:600;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;" onclick="approveComplianceSub(' + acc.id + ', ' + contractId + ', \'hrir\')">Approve</button>' +
+                '<button type="button" style="padding:2px 7px;font-size:10.5px;font-weight:600;background:#DC2626;color:#fff;border:none;border-radius:4px;cursor:pointer;" onclick="rejectComplianceSub(' + acc.id + ', ' + contractId + ', \'hrir\')">Reject</button>' +
+              '</div>'
+            : '';
           subHtml = '<div style="display:flex;align-items:center;gap:4px;">' +
             '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + statusColor + ';"></span>' +
             '<span style="font-size:10px;font-weight:700;color:' + statusColor + ';">' + statusLabel + attempts + '</span>' +
-            '</div>' + remarksHtml;
+            '</div>' + fileLinkHtml + dateHtml + remarksHtml + reuploadBtn + approveBtns;
         } else if (sub && sub.filename) {
-          const submissionId = acc ? acc.id : null;
-          subHtml = submissionId
-            ? '<a href="/api/admin/compliance/submissions/' + submissionId + '/download" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
+          const subDateStr = sub.uploadedAt ? new Date(sub.uploadedAt).toLocaleDateString('en-IN') : '';
+          const dateHtml = subDateStr ? '<div style="font-size:10.5px;color:#475569;">Submitted: ' + subDateStr + '</div>' : '';
+          subHtml = '<a href="' + (sub.url || ('/uploads/' + sub.filename)) + '" target="_blank" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
                 '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10B981;"></span>' +
                 (sub.originalFilename || sub.filename) +
-              '</a>'
-            : '<a href="' + (sub.url || ('/uploads/' + sub.filename)) + '" target="_blank" style="color: #047857; font-weight: 700; font-size: 12px; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">' +
-                '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10B981;"></span>' +
-                (sub.originalFilename || sub.filename) +
-              '</a>';
+              '</a>' + dateHtml;
         } else if (isChecked) {
           subHtml = '<div style="display: flex; align-items: center; gap: 6px;">' +
             '<span style="font-size: 11.5px; color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; padding: 2px 6px; border-radius: 4px; font-weight: 600;">Pending</span>' +

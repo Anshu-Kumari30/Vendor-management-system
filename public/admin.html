@@ -376,8 +376,11 @@
           fetch('/api/admin/users', { headers: { Authorization: 'Bearer ' + token } }),
           fetch('/api/admin/departments', { headers: { Authorization: 'Bearer ' + token } })
         ]);
-        const users = await uRes.json();
-        const depts = await dRes.json();
+        if (uRes.status === 401 || dRes.status === 401) { window.location.href = '/login'; return; }
+        const usersRaw = uRes.ok ? await uRes.json() : [];
+        const deptsRaw = dRes.ok ? await dRes.json() : [];
+        const users = Array.isArray(usersRaw) ? usersRaw : [];
+        const depts = Array.isArray(deptsRaw) ? deptsRaw : [];
         const userSel = document.getElementById('mapUser');
         const deptSel = document.getElementById('mapDept');
         userSel.innerHTML = '<option value="">Select User</option>' + users.map(u => '<option value="' + u.id + '">' + (u.name || u.username || 'Unknown') + '</option>').join('');
@@ -445,8 +448,11 @@
           fetch('/api/admin/users', { headers: { Authorization: 'Bearer ' + token } }),
           fetch('/api/admin/contracts', { headers: { Authorization: 'Bearer ' + token } })
         ]);
-        const users = await uRes.json();
-        const contracts = await cRes.json();
+        if (uRes.status === 401 || cRes.status === 401) { window.location.href = '/login'; return; }
+        const usersRaw = uRes.ok ? await uRes.json() : [];
+        const contractsRaw = cRes.ok ? await cRes.json() : [];
+        const users = Array.isArray(usersRaw) ? usersRaw : [];
+        const contracts = Array.isArray(contractsRaw) ? contractsRaw : [];
         const vendors = users.filter(u => u.role === 'vendor');
         const vSel = document.getElementById('vcVendor');
         const cSel = document.getElementById('vcContract');

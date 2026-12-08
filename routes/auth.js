@@ -76,7 +76,7 @@ router.get('/me', verify_token, (req, res) => {
 
 // Rate limit forgot-password per IP to prevent abuse / email enumeration
 const forgotPasswordLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 200 * 60 * 1000,
   max: 5,
   message: { error: 'Too many reset requests. Please try again later.' },
   keyGenerator: (req) => req.ip

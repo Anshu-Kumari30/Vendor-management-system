@@ -450,7 +450,10 @@ router.get('/projects', flexAuth, async (req, res) => {
       }
       const contracts = await Contract.findAll({ where: { id: contractIds } });
       const projectIds = [...new Set(contracts.map(c => c.projectId).filter(Boolean))];
-      projects = projects.filter(p => projectIds.includes(p.id));
+      projects = projects.filter(p =>
+        projectIds.includes(p.id) ||
+        contracts.some(c => p.tenderNo && ((c.poNo && c.poNo === p.tenderNo) || (c.contractNo && c.contractNo.startsWith(p.tenderNo))))
+      );
     }
     
     if (isVendor) {
@@ -629,9 +632,23 @@ router.get('/contracts', flexAuth, async (req, res) => {
       contracts = await Contract.findAll({ order: [['createdAt', 'DESC']] });
     }
     if (!contracts || contracts.length === 0) {
-      return res.json(DEFAULT_FALLBACK_CONTRACTS);
+      return res.json(isVendor ? [] : DEFAULT_FALLBACK_CONTRACTS);
     }
-    res.json(contracts);
+    const allProjects = await Project.findAll({ attributes: ['id', 'stationName', 'tenderNo'] });
+    const projMap = {};
+    allProjects.forEach(p => { projMap[p.id] = p; });
+    const enriched = contracts.map(c => {
+      const obj = c.toJSON ? c.toJSON() : { ...c };
+      let proj = projMap[obj.projectId];
+      if (!proj) {
+        proj = allProjects.find(p => p.tenderNo && ((obj.poNo && obj.poNo === p.tenderNo) || (obj.contractNo && obj.contractNo.startsWith(p.tenderNo))));
+      }
+      if (proj && !obj.projectName) {
+        obj.projectName = proj.stationName || proj.tenderNo || null;
+      }
+      return obj;
+    });
+    res.json(enriched);
   } catch (e) {
     res.json(DEFAULT_FALLBACK_CONTRACTS);
   }
@@ -820,7 +837,7 @@ router.get('/compliance/contracts', flexAuth, async (req, res) => {
 
     const result = contracts.map(c => {
       const proj = projectMap[c.projectId] || null;
-      let deliverables = isHrIr ? DEFAULT_HR_DOCS : DEFAULT_CA_DOCS;
+      let deliverables = [];
 
       if (isHrIr) {
         // Look for HR deliverables json or statutory excel deliverables
@@ -1208,6 +1225,7 @@ router.put('/compliance/submissions/:id/accept', verify_token, requireRole('admi
     if (!submission) return res.status(404).json({ error: 'Submission not found' });
 
     submission.status = 'accepted';
+    submission.remarks = (req.body && req.body.remarks && String(req.body.remarks).trim()) ? String(req.body.remarks).trim() : 'N/A';
     submission.reviewedBy = req.user ? (req.user.name || req.user.email) : 'admin';
     submission.reviewedAt = new Date();
     submission.acceptedBy = req.user ? (req.user.name || req.user.email) : 'admin';
