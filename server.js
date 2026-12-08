@@ -142,6 +142,11 @@ async function ensureSchema() {
   } catch (_) {}
 
   const invoiceColumns = [
+    ['selectedPeriod', 'selectedPeriod VARCHAR(255) NULL'],
+    ['invoiceDate', 'invoiceDate DATE NULL'],
+    ['invoicePeriod', 'invoicePeriod VARCHAR(255) NULL'],
+    ['invoiceBaseAmount', 'invoiceBaseAmount DECIMAL(15,2) NULL'],
+    ['taxAmount', 'taxAmount DECIMAL(15,2) NULL'],
     ['periodStart', 'periodStart DATE NULL'],
     ['periodEnd', 'periodEnd DATE NULL'],
     ['fileName', 'fileName VARCHAR(255) NULL'],

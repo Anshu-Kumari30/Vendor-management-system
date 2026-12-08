@@ -971,7 +971,14 @@
             document.getElementById('settingsUserAccess').textContent = sessionUser.accessLevel || 'Full Head Access';
             document.getElementById('settingsUserUuid').textContent = sessionUser.uuid || 'SEC-ADMIN-ROOT-001';
 
+            if (sessionUser.role !== 'vendor') {
+              const addInvBtn = document.getElementById('btnAddInvoiceHeader');
+              if (addInvBtn) addInvBtn.style.display = 'none';
+            }
+
             if (sessionUser.role === 'vendor') {
+              const addInvBtn = document.getElementById('btnAddInvoiceHeader');
+              if (addInvBtn) addInvBtn.style.display = 'inline-flex';
               const addProjBtn = document.getElementById('btnAddProjectHeader');
               if (addProjBtn) addProjBtn.style.display = 'none';
               const addCntBtn = document.getElementById('btnAddContractHeader');
@@ -2288,7 +2295,7 @@
         }
       } catch (e) {}
 
-      const combined = [...localInvoices, ...apiInvoices];
+      const combined = apiInvoices.length > 0 ? [...apiInvoices, ...localInvoices] : [...localInvoices];
       if (combined.length > 0) {
         const seen = new Set();
         const merged = [];
@@ -2324,9 +2331,29 @@
         const tot = Number(inv.totalAmount || inv.amount || 0);
 
         const fileLink = inv.fileName ? 
-          '<a href="#" onclick="alert(\'Downloading ' + escapeHtml(inv.fileName) + '\'); return false;" style="margin-left: 8px; color: #047857; font-weight: 700; font-size: 11.5px; text-decoration: none;">Download e-Bill</a>' : '';
+          '<a href="/api/vendor/invoice-ledger/invoices/' + inv.id + '/file" target="_blank" style="margin-left: 6px; color: #047857; font-weight: 700; font-size: 11.5px; text-decoration: none;">e-Bill</a>' : '';
 
-        return '<tr class="gov-table-row">' +
+        const role = sessionUser ? sessionUser.role : '';
+        const isAcceptorOrSeci = ['acceptor', 'admin', 'hod', 'checker', 'reviewer', 'approver'].includes(role);
+        const stLower = String(inv.status || 'pending').toLowerCase();
+        const isPendingInv = stLower === 'pending' || stLower === 'under review';
+        const isRejectedInv = stLower === 'rejected';
+        const isAcceptedInv = stLower === 'approved' || stLower === 'paid' || stLower === 'accepted';
+
+        let actionBtns = '';
+        if (isAcceptorOrSeci && isPendingInv && inv.id) {
+          actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'accept\')">Accept</button>';
+          actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#DC2626;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'reject\')">Reject</button>';
+        }
+        if (isAcceptorOrSeci && isAcceptedInv && inv.id) {
+          actionBtns += '<button type="button" class="btn-view-details" style="margin-right:4px;" onclick="toggleInvoiceFinanceRow(' + inv.id + ')">Finance / Movement</button>';
+        }
+        if (role === 'vendor' && isRejectedInv) {
+          actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#4937C7;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="window.location.href=\'/add-invoice\'">Re-submit</button>';
+        }
+        const rejNote = isRejectedInv && inv.rejectionRemarks ? '<div style="font-size:10.5px;color:#DC2626;margin-top:2px;">Remarks: ' + escapeHtml(inv.rejectionRemarks) + '</div>' : '';
+
+        const mainRow = '<tr class="gov-table-row">' +
           '<td style="font-weight: 700; color: #6B7280; text-align: center;">' + (i + 1) + '</td>' +
           '<td><strong style="font-family: \'JetBrains Mono\', monospace; color: #4937C7;">' + escapeHtml(inv.invoiceNo) + '</strong></td>' +
           '<td>' + (inv.invoiceDate || inv.date || '—') + '</td>' +
@@ -2334,18 +2361,126 @@
           '<td style="text-align: right; font-weight: 600; font-family: \'JetBrains Mono\', monospace;">' + formatINR(base) + '</td>' +
           '<td style="text-align: right; color: #6B7280; font-family: \'JetBrains Mono\', monospace;">' + formatINR(tax) + '</td>' +
           '<td style="text-align: right; font-weight: 700; color: #047857; font-family: \'JetBrains Mono\', monospace;">' + formatINR(tot) + '</td>' +
-          '<td><span class="gov-status-pill ' + (isApproved ? 'status-active' : 'status-pending') + '">● ' + (inv.status || 'Under Review') + '</span></td>' +
+          '<td><span class="gov-status-pill ' + (isApproved ? 'status-active' : (isRejectedInv ? 'status-rejected' : 'status-pending')) + '">● ' + (inv.status || 'Under Review') + '</span>' + rejNote + '</td>' +
           '<td style="text-align: right;">' +
-            '<button type="button" class="btn-view-details" onclick="alert(\'Viewing invoice details for ' + escapeHtml(inv.invoiceNo) + '\')">View Details</button>' +
+            actionBtns +
             fileLink +
           '</td>' +
         '</tr>';
+
+        const finRow = (isAcceptorOrSeci && isAcceptedInv && inv.id) ? (
+          '<tr id="invFinRow_' + inv.id + '" style="display:none;background:#F8FAFC;">' +
+            '<td colspan="9" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">' +
+                '<div>' +
+                  '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">Finance &amp; Payment Details</div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">' +
+                    '<label>Contract Amount (Base)<input type="number" step="0.01" id="fin_base_' + inv.id + '" value="' + (inv.contractAmount || base || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Tax<input type="number" step="0.01" id="fin_tax_' + inv.id + '" value="' + (inv.taxAmount || tax || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Total Amount<input type="number" step="0.01" id="fin_tot_' + inv.id + '" value="' + (inv.amount || tot || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Deduction<input type="number" step="0.01" id="fin_ded_' + inv.id + '" value="' + (inv.deduction || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label style="grid-column:span 2;">Deduction Remarks<input type="text" id="fin_dedRem_' + inv.id + '" value="' + escapeHtml(inv.deductionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + (inv.retention || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Retention Remarks<input type="text" id="fin_retRem_' + inv.id + '" value="' + escapeHtml(inv.retentionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Payment UTR<input type="text" id="fin_utr_' + inv.id + '" value="' + escapeHtml(inv.paymentUtr || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Payment Date<input type="date" id="fin_payDate_' + inv.id + '" value="' + (inv.paymentDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label style="grid-column:span 2;">Invoice Approved Date<input type="date" id="fin_appDate_' + inv.id + '" value="' + (inv.invoiceApprovedDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                  '</div>' +
+                  '<button type="button" style="margin-top:10px;padding:6px 14px;background:#4937C7;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="saveInvoiceFinance(' + inv.id + ')">Save Finance Details</button>' +
+                '</div>' +
+                '<div>' +
+                  '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">File in Movement</div>' +
+                  '<div id="invMovements_' + inv.id + '" style="font-size:12px;color:#475569;">Loading movement history...</div>' +
+                '</div>' +
+              '</div>' +
+            '</td>' +
+          '</tr>'
+        ) : '';
+
+        return mainRow + finRow;
       }).join('');
 
       const badge = document.getElementById('navCountInvoices');
       if (badge) badge.textContent = list.length;
 
       updateInvoicesMetricsSummary();
+    }
+
+    async function submitInvoiceDecision(id, decision) {
+      let remarks = '';
+      if (decision === 'reject') {
+        remarks = prompt('Enter rejection remarks:');
+        if (remarks === null) return;
+        if (!remarks.trim()) return alert('Rejection remarks are required.');
+      }
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/decision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ decision, remarks: remarks.trim() })
+      });
+      if (res.ok) {
+        await loadInvoicesData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to update invoice');
+      }
+    }
+
+    async function toggleInvoiceFinanceRow(id) {
+      const row = document.getElementById('invFinRow_' + id);
+      if (!row) return;
+      const isHidden = row.style.display === 'none';
+      row.style.display = isHidden ? 'table-row' : 'none';
+      if (isHidden) {
+        const movEl = document.getElementById('invMovements_' + id);
+        if (movEl) {
+          try {
+            const token = localStorage.getItem('token');
+            const res = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/movements', {
+              headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+              const list = await res.json();
+              movEl.innerHTML = list.length ? list.map(m =>
+                '<div style="padding:6px 0;border-bottom:1px solid #E2E8F0;">' +
+                  '<strong>' + escapeHtml(m.action.toUpperCase()) + '</strong> (' + escapeHtml(m.fromStatus || '—') + ' → ' + escapeHtml(m.toStatus || '—') + ')' +
+                  '<div style="font-size:11px;color:#64748B;">By ' + escapeHtml(m.performedBy || 'System') + ' (' + escapeHtml(m.performedByRole || '') + ') on ' + new Date(m.createdAt).toLocaleString('en-IN') + '</div>' +
+                  (m.remarks ? '<div style="font-size:11px;color:#334155;">' + escapeHtml(m.remarks) + '</div>' : '') +
+                '</div>'
+              ).join('') : 'No movement records yet.';
+            }
+          } catch (e) { movEl.textContent = 'Error loading movements.'; }
+        }
+      }
+    }
+
+    async function saveInvoiceFinance(id) {
+      const token = localStorage.getItem('token');
+      const payload = {
+        contractAmount: document.getElementById('fin_base_' + id)?.value || 0,
+        taxAmount: document.getElementById('fin_tax_' + id)?.value || 0,
+        amount: document.getElementById('fin_tot_' + id)?.value || 0,
+        deduction: document.getElementById('fin_ded_' + id)?.value || 0,
+        deductionRemarks: document.getElementById('fin_dedRem_' + id)?.value || '',
+        retention: document.getElementById('fin_ret_' + id)?.value || 0,
+        retentionRemarks: document.getElementById('fin_retRem_' + id)?.value || '',
+        paymentUtr: document.getElementById('fin_utr_' + id)?.value || '',
+        paymentDate: document.getElementById('fin_payDate_' + id)?.value || null,
+        invoiceApprovedDate: document.getElementById('fin_appDate_' + id)?.value || null
+      };
+      const res = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        alert('Finance & payment details saved!');
+        await loadInvoicesData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to save finance details');
+      }
     }
 
     function updateInvoicesMetricsSummary() {

@@ -381,47 +381,6 @@
       </div>
     </div>
 
-    <!-- Card 1: Your payment terms -->
-    <div class="v-invoice-card">
-      <div class="v-invoice-card-title">Your payment terms</div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px;">
-        <div>
-          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">Payment Frequency</span>
-          <span id="v_ptFrequency" style="font-size: 16px; font-weight: 700; color: #0F172A;">Quarterly</span>
-        </div>
-        <div>
-          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">GST Rate</span>
-          <span id="v_ptGstRate" style="font-size: 16px; font-weight: 700; color: #0F172A;">18%</span>
-          <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">applied automatically to every invoice once set</div>
-        </div>
-        <div>
-          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; display: block; margin-bottom: 4px;">Current Quarterly Reference</span>
-          <span id="v_ptQuarterlyRef" style="font-size: 16px; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: #0F172A;">₹ 15,83,121</span>
-          <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">for your information — enter your actual value below</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Card 2: Invoice windows -->
-    <div class="v-invoice-card">
-      <div class="v-invoice-card-title">Invoice windows</div>
-      <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-          <thead>
-            <tr style="border-bottom: 1.5px solid #E2E8F0; text-align: left; color: #64748B; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
-              <th style="padding: 10px 12px; width: 25%;">Period</th>
-              <th style="padding: 10px 12px; width: 25%;">Technical</th>
-              <th style="padding: 10px 12px; width: 25%;">HR / IR</th>
-              <th style="padding: 10px 12px; width: 25%;">Status</th>
-            </tr>
-          </thead>
-          <tbody id="v_invoiceWindowsBody">
-            <!-- Dynamically populated from active contract dates and admin clearance -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
     <!-- Card 3: Submit a new invoice (Calendar) -->
     <div class="v-invoice-card">
       <div class="v-invoice-card-title" style="margin-bottom: 4px;">Submit a new invoice</div>
@@ -619,7 +578,22 @@
     // Load active contract from backend and localStorage cache
     async function loadActiveContract() {
       const token = localStorage.getItem('token');
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (!token) {
+        window.location.href = '/login';
+        return;
+      }
+      let user = JSON.parse(localStorage.getItem('user') || '{}');
+      try {
+        const meRes = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData && meData.user) user = meData.user;
+        }
+      } catch (e) {}
+      if (user && user.role && user.role !== 'vendor') {
+        window.location.href = '/dashboard#invoices';
+        return;
+      }
       if (user && user.name) {
         const uEl = document.getElementById('headerUserName');
         if (uEl) uEl.textContent = user.name + ' (' + (user.role || 'Vendor') + ')';
@@ -686,10 +660,12 @@
       const eDate = activeContract.endDate || '2026-08-14';
       document.getElementById('barContractTenure').textContent = sDate + ' to ' + eDate;
 
-      // Payment terms
+      // Payment terms (if present)
       const freq = activeContract.invoicingFrequency || 'Quarterly';
-      document.getElementById('v_ptFrequency').textContent = freq;
-      document.getElementById('v_ptGstRate').textContent = '18%';
+      const freqEl = document.getElementById('v_ptFrequency');
+      if (freqEl) freqEl.textContent = freq;
+      const gstEl = document.getElementById('v_ptGstRate');
+      if (gstEl) gstEl.textContent = '18%';
 
       // Calculate quarterly reference from milestone schedule
       let quarterlyRef = 1583121;
@@ -708,7 +684,8 @@
         }
       } catch (err) {}
 
-      document.getElementById('v_ptQuarterlyRef').textContent = formatINR(quarterlyRef);
+      const qRefEl = document.getElementById('v_ptQuarterlyRef');
+      if (qRefEl) qRefEl.textContent = formatINR(quarterlyRef);
     }
 
     // Generate quarters between effectiveDate and endDate
