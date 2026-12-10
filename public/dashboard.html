@@ -1071,6 +1071,37 @@
       }
     }
 
+    function downloadRevisionSheetExcel(contractId, type, deliverables, requiredKeys, statusMap) {
+      let csv = 'S.No,Document Name,Document Number,Revision,Vendor File,Submission Date,Status,Approver Remarks,Reviewed By,Reviewed At\n';
+      deliverables.forEach(function(item, idx) {
+        const sno = String(item.sno || (idx + 1));
+        if (!requiredKeys.includes(sno)) return;
+        const acc = statusMap[sno] || {};
+        const subDate = acc.submittedAt ? new Date(acc.submittedAt).toLocaleDateString('en-IN') : '';
+        const revDate = acc.reviewedAt ? new Date(acc.reviewedAt).toLocaleDateString('en-IN') : '';
+        const row = [
+          sno,
+          '"' + String(item.docName || '').replace(/"/g, '""') + '"',
+          '"' + String(item.docNumber || '').replace(/"/g, '""') + '"',
+          'Rev #' + (acc.submissionCount || 1),
+          '"' + String(acc.originalFilename || acc.filename || '').replace(/"/g, '""') + '"',
+          subDate,
+          (acc.status || 'accepted').toUpperCase(),
+          '"' + String(acc.remarks || 'N/A').replace(/"/g, '""') + '"',
+          '"' + String(acc.reviewedBy || '').replace(/"/g, '""') + '"',
+          revDate
+        ];
+        csv += row.join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Revision_Sheet_' + type + '_Contract_' + contractId + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     function logout() {
       localStorage.removeItem('token');
       window.location.href = '/login';
@@ -3024,14 +3055,16 @@
           const subDateStr = sub.uploadedAt ? new Date(sub.uploadedAt).toLocaleDateString('en-IN') : '';
           const dateHtml = subDateStr ? '<div style="font-size:11px;color:#475569;">Submitted: ' + subDateStr + '</div>' : '';
           subMarkup = '<a href="/uploads/' + sub.filename + '" target="_blank" class="badge-submitted">' + (sub.originalFilename || 'Uploaded Document') + '</a>' + dateHtml;
-        } else if (isChecked) {
+        } else if (isChecked && isVendorUser) {
           subMarkup = '<div style="display: flex; align-items: center; gap: 6px;"><span class="badge-pending">Pending Submission</span><button type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 11px;" onclick="uploadVendorDocDash(' + contractId + ', \'' + snoStr + '\')">Upload</button></div>';
+        } else if (isChecked) {
+          subMarkup = '<span class="badge-pending">Pending Submission</span>';
         } else {
           subMarkup = '<span style="color: #94A3B8; font-size: 12px;">—</span>';
         }
 
         return '<tr>' +
-          '<td style="text-align: center;"><input type="checkbox" class="comp-checkbox dash_check_' + contractId + '" value="' + snoStr + '" ' + (isChecked ? 'checked' : '') + ' onchange="updateDashSummary(' + contractId + ')"></td>' +
+          '<td style="text-align: center;"><input type="checkbox" class="comp-checkbox dash_check_' + contractId + '" value="' + snoStr + '" ' + (isChecked ? 'checked' : '') + (isVendorUser ? ' disabled' : '') + ' onchange="updateDashSummary(' + contractId + ')"></td>' +
           '<td style="font-weight: 700; color: #64748B;">' + (item.sno || (idx + 1)) + '</td>' +
           '<td style="font-weight: 600; color: #0F172A;">' + (item.docName || 'Technical Deliverable') + '</td>' +
           '<td style="font-family: monospace; color: #4937C7; font-weight: 600;">' + (item.docNumber || '—') + '</td>' +
@@ -3042,6 +3075,26 @@
       }).join('');
 
       updateDashSummary(contractId);
+
+      // Show Download Revision Sheet (Excel) button when all mandatory files for this month are approved
+      const revBtnId = 'dash_revSheetBtn_' + contractId;
+      let revBtn = document.getElementById(revBtnId);
+      const allApproved = requiredKeys.length > 0 && requiredKeys.every(k => submissionStatusMap[k] && submissionStatusMap[k].status === 'accepted');
+      if (allApproved) {
+        if (!revBtn && tbody.parentElement && tbody.parentElement.parentElement) {
+          revBtn = document.createElement('button');
+          revBtn.id = revBtnId;
+          revBtn.type = 'button';
+          revBtn.className = 'btn-primary-action';
+          revBtn.style.cssText = 'margin: 12px 0; background: #047857;';
+          revBtn.textContent = 'Download Revision Sheet (Excel)';
+          revBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'technical', deliverables, requiredKeys, submissionStatusMap); };
+          tbody.parentElement.parentElement.insertAdjacentElement('afterend', revBtn);
+        }
+        if (revBtn) revBtn.style.display = 'inline-flex';
+      } else if (revBtn) {
+        revBtn.style.display = 'none';
+      }
     }
 
     function updateDashSummary(contractId) {
@@ -3070,6 +3123,26 @@
       const checkboxes = document.querySelectorAll('.dash_check_' + contractId);
       checkboxes.forEach(function(cb) { cb.checked = checked; });
       updateDashSummary(contractId);
+
+      // Show Download Revision Sheet (Excel) button when all mandatory files for this month are approved
+      const revBtnId = 'dash_revSheetBtn_' + contractId;
+      let revBtn = document.getElementById(revBtnId);
+      const allApproved = requiredKeys.length > 0 && requiredKeys.every(k => submissionStatusMap[k] && submissionStatusMap[k].status === 'accepted');
+      if (allApproved) {
+        if (!revBtn && tbody.parentElement && tbody.parentElement.parentElement) {
+          revBtn = document.createElement('button');
+          revBtn.id = revBtnId;
+          revBtn.type = 'button';
+          revBtn.className = 'btn-primary-action';
+          revBtn.style.cssText = 'margin: 12px 0; background: #047857;';
+          revBtn.textContent = 'Download Revision Sheet (Excel)';
+          revBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'technical', deliverables, requiredKeys, submissionStatusMap); };
+          tbody.parentElement.parentElement.insertAdjacentElement('afterend', revBtn);
+        }
+        if (revBtn) revBtn.style.display = 'inline-flex';
+      } else if (revBtn) {
+        revBtn.style.display = 'none';
+      }
     }
 
     async function saveDashMonthlyRequirement(contractId) {
