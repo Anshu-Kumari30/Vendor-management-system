@@ -1126,6 +1126,11 @@ router.post('/compliance/submit-doc', flexAuth, upload.single('file'), async (re
         existingSub.originalFilename = req.file.originalname;
         existingSub.filePath = req.file.path;
         existingSub.fileUrl = '/uploads/' + req.file.filename;
+        let hist = [];
+        try { if (existingSub.revisionHistory) hist = JSON.parse(existingSub.revisionHistory); } catch (_) {}
+        if (!Array.isArray(hist)) hist = [];
+        hist.push({ rev: (existingSub.submissionCount || 1) - 1, submittedAt: existingSub.submittedAt.toISOString(), status: 'pending' });
+        existingSub.revisionHistory = JSON.stringify(hist);
         await existingSub.save();
       } else if (existingSub) {
         // Update existing pending submission
@@ -1136,8 +1141,18 @@ router.post('/compliance/submit-doc', flexAuth, upload.single('file'), async (re
         existingSub.originalFilename = req.file.originalname;
         existingSub.filePath = req.file.path;
         existingSub.fileUrl = '/uploads/' + req.file.filename;
+        let hist = [];
+        try { if (existingSub.revisionHistory) hist = JSON.parse(existingSub.revisionHistory); } catch (_) {}
+        if (!Array.isArray(hist)) hist = [];
+        if (hist.length > 0 && hist[hist.length - 1].status === 'pending') {
+          hist[hist.length - 1].submittedAt = existingSub.submittedAt.toISOString();
+        } else {
+          hist.push({ rev: (existingSub.submissionCount || 1) - 1, submittedAt: existingSub.submittedAt.toISOString(), status: 'pending' });
+        }
+        existingSub.revisionHistory = JSON.stringify(hist);
         await existingSub.save();
       } else {
+        const now = new Date();
         await ComplianceSubmission.create({
           contractId: Number(contractId),
           year: Number(year),
@@ -1151,7 +1166,8 @@ router.post('/compliance/submit-doc', flexAuth, upload.single('file'), async (re
           status: 'pending',
           submissionCount: 1,
           submittedBy: req.user ? (req.user.name || req.user.email) : 'vendor',
-          submittedAt: new Date()
+          submittedAt: now,
+          revisionHistory: JSON.stringify([{ rev: 0, submittedAt: now.toISOString(), status: 'pending' }])
         });
       }
     } catch (err) {
@@ -1233,6 +1249,17 @@ router.put('/compliance/submissions/:id/accept', verify_token, requireRole('admi
     submission.rejectedBy = null;
     submission.rejectedAt = null;
 
+    let hist = [];
+    try { if (submission.revisionHistory) hist = JSON.parse(submission.revisionHistory); } catch (_) {}
+    if (!Array.isArray(hist)) hist = [];
+    if (hist.length === 0) {
+      hist.push({ rev: 0, submittedAt: submission.submittedAt ? new Date(submission.submittedAt).toISOString() : null });
+    }
+    hist[hist.length - 1].reviewedAt = submission.reviewedAt.toISOString();
+    hist[hist.length - 1].remarks = submission.remarks;
+    hist[hist.length - 1].status = 'accepted';
+    submission.revisionHistory = JSON.stringify(hist);
+
     await submission.save();
 
     res.json({ message: 'Submission accepted', submission });
@@ -1260,6 +1287,17 @@ router.put('/compliance/submissions/:id/reject', verify_token, requireRole('admi
     submission.rejectedAt = new Date();
     submission.acceptedBy = null;
     submission.acceptedAt = null;
+
+    let hist = [];
+    try { if (submission.revisionHistory) hist = JSON.parse(submission.revisionHistory); } catch (_) {}
+    if (!Array.isArray(hist)) hist = [];
+    if (hist.length === 0) {
+      hist.push({ rev: 0, submittedAt: submission.submittedAt ? new Date(submission.submittedAt).toISOString() : null });
+    }
+    hist[hist.length - 1].reviewedAt = submission.reviewedAt.toISOString();
+    hist[hist.length - 1].remarks = submission.remarks;
+    hist[hist.length - 1].status = 'rejected';
+    submission.revisionHistory = JSON.stringify(hist);
 
     await submission.save();
 

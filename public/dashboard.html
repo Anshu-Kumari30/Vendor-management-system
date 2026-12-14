@@ -1071,33 +1071,92 @@
       }
     }
 
+    function toggleDocRevDropdown(rowId, btn) {
+      const el = document.getElementById(rowId);
+      if (!el) return;
+      const isOpen = el.style.display !== 'none';
+      el.style.display = isOpen ? 'none' : 'table-row';
+      if (btn) btn.textContent = isOpen ? 'Revisions ▼' : 'Revisions ▲';
+    }
+
     function downloadRevisionSheetExcel(contractId, type, deliverables, requiredKeys, statusMap) {
-      let csv = 'S.No,Document Name,Document Number,Revision,Vendor File,Submission Date,Status,Approver Remarks,Reviewed By,Reviewed At\n';
+      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const st = (typeof dashCompState !== 'undefined' && dashCompState[contractId]) || {};
+      const mNum = Number(st.selectedMonth || (new Date().getMonth() + 1));
+      const mName = monthNames[(mNum - 1 + 12) % 12] || 'Jan';
+      const yVal = st.selectedYear || new Date().getFullYear();
+
+      function fmtDate(d) {
+        if (!d) return '';
+        const dt = new Date(d);
+        if (isNaN(dt.getTime())) return '';
+        const day = dt.getDate();
+        const mon = monthNames[dt.getMonth()];
+        const yr = String(dt.getFullYear()).slice(-2);
+        return day + '-' + mon + '-' + yr;
+      }
+
+      const rowsData = [];
+      let maxRev = 0;
       deliverables.forEach(function(item, idx) {
         const sno = String(item.sno || (idx + 1));
         if (!requiredKeys.includes(sno)) return;
         const acc = statusMap[sno] || {};
-        const subDate = acc.submittedAt ? new Date(acc.submittedAt).toLocaleDateString('en-IN') : '';
-        const revDate = acc.reviewedAt ? new Date(acc.reviewedAt).toLocaleDateString('en-IN') : '';
+        let hist = [];
+        if (acc.revisionHistory) {
+          try {
+            hist = typeof acc.revisionHistory === 'string' ? JSON.parse(acc.revisionHistory) : acc.revisionHistory;
+          } catch (_) { hist = []; }
+        }
+        if (!Array.isArray(hist) || hist.length === 0) {
+          if (acc.submittedAt || acc.reviewedAt || acc.remarks) {
+            hist = [{ rev: 0, submittedAt: acc.submittedAt, reviewedAt: acc.reviewedAt, remarks: acc.remarks, status: acc.status }];
+          } else {
+            hist = [];
+          }
+        }
+        if (hist.length - 1 > maxRev) maxRev = hist.length - 1;
+        rowsData.push({ sno, item, acc, hist });
+      });
+
+      const headers = ['Sl.No.', 'Month', 'Year', 'Document Name as per CA', 'Document Number', 'Status'];
+      for (let r = 0; r <= maxRev; r++) {
+        headers.push('R' + r + ' - Submission Date');
+        headers.push('R' + r + ' - SECI Reviewed Date');
+        headers.push('R' + r + ' - SECI Remarks');
+      }
+      let csv = headers.map(h => '"' + h + '"').join(',') + '\n';
+
+      rowsData.forEach(function(entry, i) {
+        const { item, acc, hist } = entry;
+        const rawStatus = String(acc.status || 'accepted').toLowerCase();
+        const statusLabel = rawStatus === 'accepted' ? 'Approved' : (rawStatus === 'rejected' ? 'Rejected' : 'Pending');
         const row = [
-          sno,
+          i + 1,
+          '"' + mName + '"',
+          yVal,
           '"' + String(item.docName || '').replace(/"/g, '""') + '"',
           '"' + String(item.docNumber || '').replace(/"/g, '""') + '"',
-          'Rev #' + (acc.submissionCount || 1),
-          '"' + String(acc.originalFilename || acc.filename || '').replace(/"/g, '""') + '"',
-          subDate,
-          (acc.status || 'accepted').toUpperCase(),
-          '"' + String(acc.remarks || 'N/A').replace(/"/g, '""') + '"',
-          '"' + String(acc.reviewedBy || '').replace(/"/g, '""') + '"',
-          revDate
+          '"' + statusLabel + '"'
         ];
+        for (let r = 0; r <= maxRev; r++) {
+          const revObj = hist[r] || null;
+          if (revObj) {
+            row.push('"' + fmtDate(revObj.submittedAt) + '"');
+            row.push('"' + fmtDate(revObj.reviewedAt) + '"');
+            row.push('"' + String(revObj.remarks || '').replace(/"/g, '""') + '"');
+          } else {
+            row.push('""', '""', '""');
+          }
+        }
         csv += row.join(',') + '\n';
       });
+
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'Revision_Sheet_' + type + '_Contract_' + contractId + '.csv';
+      a.download = 'Revision_Sheet_' + type + '_Contract_' + contractId + '_' + mName + '_' + yVal + '.csv';
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2831,6 +2890,7 @@
                     '<th style="width: 190px;">Monthly Status</th>' +
                     '<th style="width: 210px;">Vendor Submission</th>' +
                     '<th style="width: 220px;">Remarks / Revision Sheet</th>' +
+                    '<th style="width: 130px;">Actions</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody id="dash_delivBody_' + c.id + '"></tbody>' +
@@ -2984,7 +3044,7 @@
 
       const deliverables = c.deliverables || [];
       if (deliverables.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748B;padding:24px;">No Scope of Work &amp; Deliverables Sheet uploaded for this contract.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748B;padding:24px;">No Scope of Work &amp; Deliverables Sheet uploaded for this contract.</td></tr>';
         updateDashSummary(contractId);
         return;
       }
@@ -3063,6 +3123,66 @@
           subMarkup = '<span style="color: #94A3B8; font-size: 12px;">—</span>';
         }
 
+        const safeSnoId = snoStr.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const dropId = 'revDrop_' + contractId + '_' + safeSnoId;
+        let actionsColHtml = '<span style="color:#94A3B8;font-size:12px;">—</span>';
+        let revDropdownRow = '';
+
+        if (acc) {
+          actionsColHtml = '<button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 11.5px; white-space: nowrap;" onclick="toggleDocRevDropdown(\'' + dropId + '\', this)">Revisions ▼</button>';
+          let hist = [];
+          if (acc.revisionHistory) {
+            try {
+              hist = typeof acc.revisionHistory === 'string' ? JSON.parse(acc.revisionHistory) : acc.revisionHistory;
+            } catch (_) { hist = []; }
+          }
+          if (!Array.isArray(hist) || hist.length === 0) {
+            hist = [{ rev: 0, submittedAt: acc.submittedAt, reviewedAt: acc.reviewedAt, remarks: acc.remarks, status: acc.status }];
+          }
+          const revRowsHtml = hist.slice().reverse().map(function(rObj) {
+            const rNum = rObj.rev !== undefined ? rObj.rev : 0;
+            const rStatus = String(rObj.status || 'pending').toLowerCase();
+            const rBadgeBg = rStatus === 'accepted' ? '#DCFCE7' : (rStatus === 'rejected' ? '#FEE2E2' : '#FEF3C7');
+            const rBadgeCol = rStatus === 'accepted' ? '#166534' : (rStatus === 'rejected' ? '#991B1B' : '#92400E');
+            const rLabel = rStatus === 'accepted' ? 'Approved' : (rStatus === 'rejected' ? 'Rejected (Resubmit)' : 'Pending Review');
+            const rRowBg = rStatus === 'rejected' ? 'background:#FFFBEB;' : '';
+            const sDate = rObj.submittedAt ? new Date(rObj.submittedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+            const revDate = rObj.reviewedAt ? new Date(rObj.reviewedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+            const subBy = escapeHtml(acc.submittedBy || 'Vendor');
+            const fileBtn = acc.filename
+              ? '<a href="/uploads/' + acc.filename + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#334155;color:#fff;border-radius:4px;font-size:11px;text-decoration:none;">View File</a>'
+              : '—';
+            const remTxt = rObj.remarks ? escapeHtml(rObj.remarks) : (rStatus === 'accepted' ? 'N/A' : '—');
+            return '<tr style="' + rRowBg + 'border-bottom:1px solid #E2E8F0;">' +
+              '<td style="padding:8px 10px;font-weight:700;color:#0F172A;">R' + rNum + '</td>' +
+              '<td style="padding:8px 10px;font-size:12px;color:#334155;">' + sDate + '</td>' +
+              '<td style="padding:8px 10px;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:' + rBadgeBg + ';color:' + rBadgeCol + ';">' + rLabel + '</span></td>' +
+              '<td style="padding:8px 10px;font-size:12px;color:#334155;">' + subBy + (revDate ? '<div style="font-size:10.5px;color:#64748B;">Reviewed: ' + revDate + '</div>' : '') + '</td>' +
+              '<td style="padding:8px 10px;">' + fileBtn + '</td>' +
+              '<td style="padding:8px 10px;font-size:12px;color:#334155;">' + remTxt + '</td>' +
+              '<td style="padding:8px 10px;">' + fileBtn + '</td>' +
+            '</tr>';
+          }).join('');
+
+          revDropdownRow = '<tr id="' + dropId + '" style="display:none;background:#F8FAFC;">' +
+            '<td colspan="8" style="padding:12px 18px;border-bottom:2px solid #CBD5E1;">' +
+              '<div style="font-size:13px;font-weight:700;color:#1E293B;margin-bottom:8px;">Revision History — ' + escapeHtml(item.docName || 'Document') + '</div>' +
+              '<table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #E2E8F0;border-radius:6px;overflow:hidden;">' +
+                '<thead><tr style="background:#F1F5F9;text-align:left;font-size:11.5px;color:#475569;">' +
+                  '<th style="padding:8px 10px;">Rev.</th>' +
+                  '<th style="padding:8px 10px;">Date</th>' +
+                  '<th style="padding:8px 10px;">Status</th>' +
+                  '<th style="padding:8px 10px;">Submitted By</th>' +
+                  '<th style="padding:8px 10px;">Files</th>' +
+                  '<th style="padding:8px 10px;">SECI Remarks</th>' +
+                  '<th style="padding:8px 10px;">Actions</th>' +
+                '</tr></thead>' +
+                '<tbody>' + revRowsHtml + '</tbody>' +
+              '</table>' +
+            '</td>' +
+          '</tr>';
+        }
+
         return '<tr>' +
           '<td style="text-align: center;"><input type="checkbox" class="comp-checkbox dash_check_' + contractId + '" value="' + snoStr + '" ' + (isChecked ? 'checked' : '') + (isVendorUser ? ' disabled' : '') + ' onchange="updateDashSummary(' + contractId + ')"></td>' +
           '<td style="font-weight: 700; color: #64748B;">' + (item.sno || (idx + 1)) + '</td>' +
@@ -3071,7 +3191,8 @@
           '<td>' + statusBadge + '</td>' +
           '<td>' + subMarkup + '</td>' +
           '<td>' + remarksColHtml + '</td>' +
-        '</tr>';
+          '<td>' + actionsColHtml + '</td>' +
+        '</tr>' + revDropdownRow;
       }).join('');
 
       updateDashSummary(contractId);
@@ -3386,6 +3507,7 @@
                     '<th style="width: 190px;">Monthly Status</th>' +
                     '<th style="width: 210px;">Vendor Submission</th>' +
                     '<th style="width: 220px;">Remarks / Revision Sheet</th>' +
+                    '<th style="width: 130px;">Actions</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody id="dash_hrir_delivBody_' + c.id + '"></tbody>' +

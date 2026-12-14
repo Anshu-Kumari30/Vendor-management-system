@@ -33,7 +33,8 @@ const ComplianceSubmission = sequelize.define('ComplianceSubmission', {
   acceptedBy: { type: DataTypes.STRING(255), allowNull: true },
   acceptedAt: { type: DataTypes.DATE, allowNull: true },
   rejectedBy: { type: DataTypes.STRING(255), allowNull: true },
-  rejectedAt: { type: DataTypes.DATE, allowNull: true }
+  rejectedAt: { type: DataTypes.DATE, allowNull: true },
+  revisionHistory: { type: DataTypes.TEXT('long'), allowNull: true }
 }, {
   tableName: 'compliance_submissions',
   timestamps: true,

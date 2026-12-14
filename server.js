@@ -196,6 +196,7 @@ async function ensureSchema() {
   try {
     const ComplianceSubmission = require('./models/ComplianceSubmission');
     await ComplianceSubmission.sync();
+    await ensureColumn('compliance_submissions', 'revisionHistory', 'revisionHistory LONGTEXT NULL');
   } catch (_) {}
 }
 
