@@ -90,8 +90,6 @@
       <form id="contractForm" onsubmit="createContract(event)">
         <!-- Hidden UUID input -->
         <input type="hidden" id="uuid" name="uuid">
-        <!-- Hidden Project ID -->
-        <input type="hidden" id="projectId" name="projectId">
 
         <!-- 01. Contract Identification -->
         <div class="form-section-card">
@@ -100,6 +98,12 @@
             <span style="font-size: 12.5px; font-weight: 500; color: #64748B;">Core Order Reference</span>
           </div>
           <div class="form-grid-4">
+            <div class="form-group-clean">
+              <label for="projectId">Project Name</label>
+              <select id="projectId" name="projectId">
+                <option value="">-- Select Project --</option>
+              </select>
+            </div>
             <div class="form-group-clean">
               <label for="contractNo">Contract No. (Manual Entry) *</label>
               <input type="text" id="contractNo" name="contractNo" placeholder="e.g. CNT-2026-SECI-001" required>
@@ -818,9 +822,30 @@
       return uuid;
     }
 
+    async function loadProjectsDropdown(preselectId) {
+      const sel = document.getElementById('projectId');
+      if (!sel) return;
+      try {
+        const token = localStorage.getItem('token');
+        const headers = token ? { Authorization: 'Bearer ' + token } : {};
+        const res = await fetch('/api/admin/projects', { headers });
+        if (!res.ok) return;
+        const projects = await res.json();
+        (projects || []).forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.stationName || p.tenderNo || ('Project #' + p.id);
+          if (preselectId && String(p.id) === String(preselectId)) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      } catch (e) {}
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       checkVendorAccess();
       getOrGenerateUUID();
+      const projInput = document.getElementById('projectId');
+      loadProjectsDropdown(projInput ? projInput.value : '');
       initDefaultMilestones();
     });
 

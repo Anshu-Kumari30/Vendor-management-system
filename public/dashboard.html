@@ -1410,7 +1410,9 @@
                 // Contracts for this project (shown directly in expanded row)
                 (function() {
                   var projectContracts = stateContracts.filter(function(c) {
-                    return String(c.projectId) === String(p.id);
+                    if (String(c.projectId) === String(p.id)) return true;
+                    if (c.projectName && p.stationName && String(c.projectName).trim().toLowerCase() === String(p.stationName).trim().toLowerCase()) return true;
+                    return false;
                   });
                   if (projectContracts.length > 0) {
                     var contractsHtml = '<div style="margin-top: 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px;">' +
@@ -1438,7 +1440,7 @@
                         '<td style="padding: 10px 12px;"><strong style="font-family: monospace; color: #4937C7;">' + (c.contractNo || '—') + '</strong></td>' +
                         '<td style="padding: 10px 12px;">' + (c.contractName || '—') + '</td>' +
                         '<td style="padding: 10px 12px;"><span style="font-size: 11px; font-weight: 700; background: #E9EEFC; color: #4937C7; padding: 2px 8px; border-radius: 4px;">' + (c.contractType || 'O&M') + '</span></td>' +
-                        '<td style="padding: 10px 12px; text-align: right; font-weight: 600; color: #047857;">' + (c.contractAmount || (c.bgValue ? '₹ ' + (c.bgValue * 10).toFixed(2) + ' Cr' : '—')) + '</td>' +
+                        '<td style="padding: 10px 12px; text-align: right; font-weight: 600; color: #047857;">' + getContractDisplayAmount(c) + '</td>' +
                         '<td style="padding: 10px 12px;"><span class="gov-status-pill ' + statusClass + '" style="font-size: 11px;">● ' + (c.status || 'Active') + '</span></td>' +
                         '<td style="padding: 10px 12px; text-align: right;">' +
                           '<button type="button" class="btn-view-details" style="font-size: 11px; padding: 4px 10px;" onclick="switchModule(\'contracts\'); toggleContractDetails(' + c.id + ')">View</button>' +
@@ -1448,7 +1450,7 @@
                     contractsHtml += '</tbody></table></div></div>';
                     return contractsHtml;
                   } else {
-                    return '<div style="margin-top: 16px; padding: 16px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; text-align: center; color: #6B7280;">No contracts linked to this project for your vendor account.</div>';
+                    return '<div style="margin-top: 16px; padding: 16px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; text-align: center; color: #6B7280;">' + (isVendor ? 'No contracts linked to this project for your vendor account.' : 'No contracts linked to this project.') + '</div>';
                   }
                 })() +
 
@@ -1528,7 +1530,7 @@
             '</span>' +
           '</td>' +
           '<td>' +
-            '<strong style="color: #047857; font-size: 13.5px;">' + (c.contractAmount || (c.bgValue ? '₹ ' + (c.bgValue * 10).toFixed(2) + ' Cr' : '₹ 15.50 Cr')) + '</strong>' +
+            '<strong style="color: #047857; font-size: 13.5px;">' + getContractDisplayAmount(c) + '</strong>' +
           '</td>' +
           '<td>' +
             '<span class="gov-status-pill ' + statusClass + '">' +
@@ -1584,7 +1586,7 @@
                   '<div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Contract Amount</span>' +
-                      '<span class="gov-kv-value" style="font-weight: 700; color: #047857;">' + (c.contractAmount || '₹ 15.50 Cr') + '</span>' +
+                      '<span class="gov-kv-value" style="font-weight: 700; color: #047857;">' + getContractDisplayAmount(c) + '</span>' +
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Bank Guarantee (BG)</span>' +
@@ -1781,7 +1783,7 @@
             '<tfoot>' +
               '<tr style="background: #F1F5F9; border-top: 2px solid #CBD5E1; font-weight: 800; color: #0F172A;">' +
                 '<td colspan="3" style="padding: 11px 12px; text-align: left; font-size: 11.5px; text-transform: uppercase;">' +
-                  'TOTAL NPV OF CONTRACT FOR ' + totalYearsLabel + ' YEARS (1+2+3...)' +
+                  'Total Contract Value' +
                 '</td>' +
                 '<td style="padding: 11px 12px; text-align: right; font-family: \'JetBrains Mono\', monospace; font-size: 12.5px; color: #047857;">' +
                   (sumPrice > 0 ? formatINR(sumPrice) : '—') +
@@ -1798,6 +1800,26 @@
           '</table>' +
         '</div>' +
       '</div>';
+    }
+
+    function getContractDisplayAmount(c) {
+      if (!c) return '—';
+      let ms = c.contractValueYearWise || c.milestoneSchedule;
+      if (typeof ms === 'string') {
+        try { ms = JSON.parse(ms); } catch (_) { ms = []; }
+      }
+      if (Array.isArray(ms) && ms.length > 0) {
+        let sumTotal = 0;
+        ms.forEach(function(m) {
+          const p = (m.priceExclGst !== '' && m.priceExclGst !== null && m.priceExclGst !== undefined) ? Number(m.priceExclGst) : 0;
+          const gstP = m.gstPercent !== undefined ? Number(m.gstPercent) : 18.0;
+          const g = (m.gstValue !== undefined && m.gstValue !== null) ? Number(m.gstValue) : Number((p * (gstP / 100)).toFixed(2));
+          const t = (m.totalPriceInclGst !== undefined && m.totalPriceInclGst !== null) ? Number(m.totalPriceInclGst) : Number((p + g).toFixed(2));
+          sumTotal += t;
+        });
+        if (sumTotal > 0) return formatINR(sumTotal);
+      }
+      return c.contractAmount || (c.bgValue ? '₹ ' + (c.bgValue * 10).toFixed(2) + ' Cr' : '₹ 15.50 Cr');
     }
 
     // ==========================================
