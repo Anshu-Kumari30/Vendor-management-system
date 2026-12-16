@@ -168,11 +168,11 @@
           <div class="form-grid-3" style="margin-bottom: 20px;">
             <div class="form-group-clean">
               <label for="effectiveDate">Effective Start Date</label>
-              <input type="date" id="effectiveDate" name="effectiveDate" onchange="onContractDatesChange()">
+              <input type="date" id="effectiveDate" name="effectiveDate" onchange="onContractDatesChange()" placeholder="DD/MM/YYYY">
             </div>
             <div class="form-group-clean">
               <label for="endDate">Contract End Date</label>
-              <input type="date" id="endDate" name="endDate" onchange="onContractDatesChange()">
+              <input type="date" id="endDate" name="endDate" onchange="onContractDatesChange()" placeholder="DD/MM/YYYY">
             </div>
             <div class="form-group-clean">
               <label for="invoicingFrequency">Invoicing Cycle</label>
@@ -203,7 +203,7 @@
                     <th style="padding: 10px 8px; width: 85px; text-align: center;">GST %</th>
                     <th style="padding: 10px 12px; width: 165px; text-align: right;">Total Value of<br><span style="font-size: 10px; text-transform: none; color: #64748B; font-weight: 500;">Applicable GST</span></th>
                     <th style="padding: 10px 12px; width: 190px; text-align: right;">Total Contract Price<br><span style="font-size: 10px; text-transform: none; color: #64748B; font-weight: 500;">Including GST</span></th>
-                    <th style="padding: 10px 8px; width: 45px; text-align: center;"></th>
+                    <th style="padding: 10px 8px; width: 95px; text-align: center;"></th>
                   </tr>
                 </thead>
                 <tbody id="milestoneScheduleBody">
@@ -467,6 +467,26 @@
       return `${y}-${m}-${day}`;
     }
 
+    function formatDateDMY(date) {
+      const d = new Date(date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${day}/${m}/${y}`;
+    }
+
+    function addOneYear(date) {
+      const d = new Date(date);
+      d.setFullYear(d.getFullYear() + 1);
+      return d;
+    }
+
+    function subtractOneDayAddOneYear(date) {
+      const d = addDays(date, -1);
+      d.setFullYear(d.getFullYear() + 1);
+      return d;
+    }
+
     function computeYearEnd(start) {
       const candidate = addDays(start, 365);
       let crossed = false;
@@ -509,9 +529,9 @@
         const end = new Date(endVal);
         if (!isNaN(start) && !isNaN(end) && end >= start) {
           let sno = 1;
-          let periodStart = new Date(start);
+          let periodStart = addOneYear(new Date(start));
           while (periodStart <= end) {
-            const periodEndRaw = computeYearEnd(periodStart);
+            const periodEndRaw = subtractOneDayAddOneYear(periodStart);
             const periodEnd = periodEndRaw > end ? new Date(end) : periodEndRaw;
             milestoneScheduleData.push({
               sno: sno,
@@ -548,9 +568,9 @@
         const e = new Date(end);
         if (!isNaN(s) && !isNaN(e) && e >= s) {
           let sno = 1;
-          let periodStart = new Date(s);
+          let periodStart = addOneYear(new Date(s));
           while (periodStart <= e) {
-            const periodEndRaw = computeYearEnd(periodStart);
+            const periodEndRaw = subtractOneDayAddOneYear(periodStart);
             const periodEnd = periodEndRaw > e ? new Date(e) : periodEndRaw;
             const existing = milestoneScheduleData[sno - 1] || {};
             const price = (existing.priceExclGst !== undefined && existing.priceExclGst !== null && existing.priceExclGst !== '') ? Number(existing.priceExclGst) : '';
@@ -621,10 +641,10 @@
               <input type="text" value="${escapeHtml(row.year || '')}" onchange="onMilestoneFieldChange(${idx}, 'year', this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 12px; text-align: center; font-weight: 600; color: #4937C7;">
             </td>
             <td style="padding: 6px 8px; text-align: center; color: #475569; font-size: 12px;">
-              ${row.startDate || '—'}
+              ${row.startDate ? formatDateDMY(new Date(row.startDate)) : '—'}
             </td>
             <td style="padding: 6px 8px; text-align: center; color: #475569; font-size: 12px;">
-              ${row.endDate || '—'}
+              ${row.endDate ? formatDateDMY(new Date(row.endDate)) : '—'}
             </td>
             <td style="padding: 6px 8px;">
               <input type="number" step="0.01" value="${priceDisplay}" placeholder="0.00" onchange="onMilestoneFieldChange(${idx}, 'priceExclGst', this.value)" oninput="onMilestoneFieldChange(${idx}, 'priceExclGst', this.value)" style="width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; font-size: 12.5px; text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #047857;">
@@ -639,8 +659,8 @@
               ${row.totalPriceInclGst > 0 ? formatINR(row.totalPriceInclGst) : '—'}
             </td>
             <td style="padding: 6px 8px; text-align: center;">
-              <button type="button" onclick="removeMilestoneRow(${idx})" title="Remove row" style="background: none; border: none; color: #DC2626; cursor: pointer; font-size: 13px; font-weight: 700;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              <button type="button" onclick="removeMilestoneRow(${idx})" title="Remove row" style="background: none; border: 1px solid #DC2626; color: #DC2626; cursor: pointer; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px;">
+                Remove
               </button>
             </td>
           </tr>
@@ -649,7 +669,7 @@
 
       // Update Total Footer Row
       const labelEl = document.getElementById('milestoneTotalLabel');
-      if (labelEl) labelEl.textContent = `TOTAL NPV OF CONTRACT FOR ${String(milestoneScheduleData.length).padStart(2, '0')} YEARS (1+2+3...)`;
+      if (labelEl) labelEl.textContent = 'Total Contract Value';
 
       const priceExclEl = document.getElementById('milestoneTotalPriceExclGst');
       if (priceExclEl) priceExclEl.textContent = sumPrice > 0 ? formatINR(sumPrice) : '—';
@@ -737,7 +757,7 @@
       const last = milestoneScheduleData[milestoneScheduleData.length - 1];
       if (last && last.endDate) {
         const pStart = addDays(last.endDate, 1);
-        const pEnd = computeYearEnd(pStart);
+        const pEnd = subtractOneDayAddOneYear(pStart);
         startDate = formatDateYMD(pStart);
         endDate = formatDateYMD(pEnd);
       }
