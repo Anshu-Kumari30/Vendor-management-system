@@ -5,6 +5,8 @@ const mime = require('mime');
 const User = require('../models/User');
 const { verify_token, isSeciRole, canEditFiles, ACCEPTOR_ROLES } = require('../middleware/auth');
 const { Invoice, InvoiceMovement, PaymentTerm, InvoiceWindow } = require('../models/VendorTabs');
+const VendorContract = require('../models/VendorContract');
+const { checkAndSetContractComplete } = require('./admin');
 const router = express.Router();
 const upload = multer({
   storage: multer.diskStorage({
@@ -409,6 +411,16 @@ router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
       taxableTotalAmount: invoice.taxableTotalAmount
     };
     await recordMovement(invoice.id, paid ? 'paid' : 'finance_updated', fromStatus, paid ? 'paid' : invoice.status, req, paid ? 'Invoice marked as paid' : 'Finance details updated', metadata);
+
+    if (paid) {
+      try {
+        const mappings = await VendorContract.findAll({ where: { vendorId: invoice.vendorId } });
+        for (const m of mappings) {
+          await checkAndSetContractComplete(m.contractId);
+        }
+      } catch (_) {}
+    }
+
     res.json({ message: paid ? 'Invoice marked paid' : 'Finance details updated', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });

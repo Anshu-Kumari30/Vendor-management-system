@@ -26,6 +26,7 @@ const Contract = sequelize.define('Contract', {
   contractValueYearWise: { type: DataTypes.TEXT },
   invoicingFrequency: { type: DataTypes.STRING },
   scopeSummary: { type: DataTypes.TEXT },
+  status: { type: DataTypes.ENUM('Active', 'Complete'), allowNull: false, defaultValue: 'Active' },
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'contracts', timestamps: true });

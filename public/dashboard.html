@@ -396,6 +396,7 @@
               <option value="Active">Active</option>
               <option value="Compliant">Compliant</option>
               <option value="Pending Review">Pending Review</option>
+              <option value="Complete">Complete</option>
             </select>
           </div>
 
@@ -1214,6 +1215,12 @@
         }).join('');
     }
 
+    // Role-based permission: admin and hod can edit/delete projects & contracts
+    function canManage() {
+      const r = (sessionUser && sessionUser.role) || '';
+      return r === 'admin' || r === 'hod';
+    }
+
     // ==========================================
     // PROJECTS MODULE RENDERING & EXPANDABLE ROW
     // ==========================================
@@ -1268,6 +1275,10 @@
               '<span>View Details</span>' +
               '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
             '</button>' +
+            (canManage() ? (
+              '<button type="button" class="btn-text" style="font-size: 11px; margin-left: 6px; color: #4937C7; font-weight: 700;" onclick="editProject(' + p.id + ')">Edit</button>' +
+              '<button type="button" class="btn-text" style="font-size: 11px; margin-left: 4px; color: #DC2626; font-weight: 700;" onclick="deleteProject(' + p.id + ')">Delete</button>'
+            ) : '') +
           '</td>' +
         '</tr>';
 
@@ -1434,7 +1445,7 @@
                       '</thead>' +
                       '<tbody>';
                     projectContracts.forEach(function(c, ci) {
-                      var statusClass = (c.status || 'Active').toLowerCase() === 'active' || (c.status || '').toLowerCase() === 'compliant' ? 'status-active' : 'status-pending';
+                      var statusClass = (c.status || 'Active').toLowerCase() === 'active' || (c.status || '').toLowerCase() === 'compliant' ? 'status-active' : (c.status || '').toLowerCase() === 'complete' ? 'status-complete' : 'status-pending';
                       contractsHtml += '<tr style="border-bottom: 1px solid #F1F5F9;">' +
                         '<td style="padding: 10px 12px; font-weight: 700; color: #6B7280;">' + (ci + 1) + '</td>' +
                         '<td style="padding: 10px 12px;"><strong style="font-family: monospace; color: #4937C7;">' + (c.contractNo || '—') + '</strong></td>' +
@@ -1542,6 +1553,10 @@
               '<span>View Details</span>' +
               '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
             '</button>' +
+            (canManage() ? (
+              '<button type="button" class="btn-text" style="font-size: 11px; margin-left: 6px; color: #4937C7; font-weight: 700;" onclick="editContract(' + c.id + ')">Edit</button>' +
+              '<button type="button" class="btn-text" style="font-size: 11px; margin-left: 4px; color: #DC2626; font-weight: 700;" onclick="deleteContract(' + c.id + ')">Delete</button>'
+            ) : '') +
           '</td>' +
         '</tr>';
 
@@ -1635,6 +1650,130 @@
       renderContractsTable(stateContracts);
     }
 
+    // ==================== PROJECT EDIT / DELETE ====================
+    async function editProject(id) {
+      const p = stateProjects.find(function(x) { return x.id === id; });
+      if (!p) return alert('Project not found');
+      const token = localStorage.getItem('token');
+      const payload = {
+        stationName: prompt('Station Name', p.stationName || ''),
+        location: prompt('Site Address / Location', p.location || ''),
+        tenderNo: prompt('Tender Reference / Tender No.', p.tenderNo || ''),
+        solarCapacityMW: prompt('Solar Capacity (MW) DC', p.solarCapacityMW ? p.solarCapacityMW : ''),
+        bessCapacityMWh: prompt('BESS Capacity (MWh)', p.bessCapacityMWh ? p.bessCapacityMWh : ''),
+        projectType: prompt('Project Type', p.projectType || ''),
+        status: prompt('Status (Active / Commissioned / Under Implementation)', p.status || 'Active'),
+        projectCost: prompt('Total Project Cost (₹ Cr)', p.projectCost ? p.projectCost : ''),
+        ppaTariff: prompt('PPA Tariff (₹/kWh)', p.ppaTariff ? p.ppaTariff : ''),
+        ppaTenure: prompt('PPA Tenure (Years)', p.ppaTenure ? p.ppaTenure : ''),
+        offTaker: prompt('Off-Taker Entity', p.offTaker || ''),
+        guaranteedMUs: prompt('Guaranteed Annual (MUs)', p.guaranteedMUs ? p.guaranteedMUs : ''),
+        degradationFactor: prompt('Annual Degradation Factor (%)', p.degradationFactor ? p.degradationFactor : ''),
+        projectContractor: prompt('EPC Project Contractor', p.projectContractor || ''),
+        commissioningDate: prompt('Commissioning Date', p.commissioningDate || ''),
+        oaDate: prompt('OA Date', p.oaDate || ''),
+        dsmApplications: prompt('DSM Applications', p.dsmApplications || ''),
+        mustRun: confirm('Must-Run Priority Status?') ? true : false,
+        projectID: prompt('Project ID', p.projectID ? p.projectID : ''),
+        uuid: prompt('UUID', p.uuid ? p.uuid : '')
+      };
+      try {
+        const res = await fetch('/api/admin/projects/' + id, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          alert('Project updated successfully.');
+          loadPortfolioData();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to update project');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    async function deleteProject(id) {
+      if (!confirm('Delete this project? This cannot be undone.')) return;
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/admin/projects/' + id, {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (res.ok) {
+          alert('Project deleted.');
+          loadPortfolioData();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to delete project');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    // ==================== CONTRACT EDIT / DELETE ====================
+    async function editContract(id) {
+      const c = stateContracts.find(function(x) { return x.id === id; });
+      if (!c) return alert('Contract not found');
+      const token = localStorage.getItem('token');
+      const payload = {
+        contractNo: prompt('Contract No.', c.contractNo || ''),
+        poNo: prompt('PO Number', c.poNo || ''),
+        contractName: prompt('Contract Name', c.contractName || ''),
+        contractType: prompt('Contract Type', c.contractType || 'O&M Standard'),
+        projectId: prompt('Linked Project ID', c.projectId ? c.projectId : ''),
+        siteInCharge: prompt('Site-In-Charge Officer', c.siteInCharge || ''),
+        bgValue: prompt('Bank Guarantee Value (₹ Cr)', c.bgValue ? c.bgValue : ''),
+        validity: prompt('BG Validity Window', c.validity || ''),
+        effectiveDate: prompt('Effective Start Date', c.effectiveDate || ''),
+        endDate: prompt('Contract Expiration Date', c.endDate || ''),
+        invoicingFrequency: prompt('Invoicing Cycle', c.invoicingFrequency || ''),
+        status: prompt('Status (Active / Compliant / Pending Review / Complete)', c.status || 'Active'),
+        performanceMetric: prompt('SLA Target', c.performanceMetric ? c.performanceMetric : ''),
+        scopeExcelOriginalName: prompt('Scope Excel File Name', c.scopeExcelOriginalName ? c.scopeExcelOriginalName : '')
+      };
+      try {
+        const res = await fetch('/api/admin/contracts/' + id, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          alert('Contract updated successfully.');
+          loadPortfolioData();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to update contract');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    async function deleteContract(id) {
+      if (!confirm('Delete this contract? This cannot be undone.')) return;
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/admin/contracts/' + id, {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (res.ok) {
+          alert('Contract deleted.');
+          loadPortfolioData();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to delete contract');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
     function filterContractsTable() {
       const q = (document.getElementById('contractSearchInput').value || '').toLowerCase().trim();
       const statusFilter = (document.getElementById('contractStatusFilter').value || '').toLowerCase().trim();
@@ -1645,6 +1784,10 @@
           (c.projectName && c.projectName.toLowerCase().indexOf(q) !== -1) ||
           (c.contractName && c.contractName.toLowerCase().indexOf(q) !== -1) ||
           (c.poNo && c.poNo.toLowerCase().indexOf(q) !== -1);
+
+        // Hide completed contracts by default unless "Complete" filter is explicitly selected
+        const isComplete = c.status && c.status.toLowerCase() === 'complete';
+        if (!statusFilter && isComplete) return false;
 
         const matchStatus = !statusFilter || (c.status && c.status.toLowerCase() === statusFilter);
         return matchQ && matchStatus;

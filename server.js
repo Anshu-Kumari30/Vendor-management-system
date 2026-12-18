@@ -181,7 +181,8 @@ async function ensureSchema() {
     ['scopeDeliverablesJson', 'scopeDeliverablesJson LONGTEXT NULL'],
     ['hrExcelFile', 'hrExcelFile VARCHAR(255) NULL'],
     ['hrExcelOriginalName', 'hrExcelOriginalName VARCHAR(255) NULL'],
-    ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL']
+    ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL'],
+    ['status', "status VARCHAR(32) NOT NULL DEFAULT 'Active'"]
   ];
   for (const [name, definition] of contractColumns) {
     try { await ensureColumn('contracts', name, definition); } catch (_) {}

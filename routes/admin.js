@@ -14,6 +14,7 @@ const MonthlyComplianceRequirement = require('../models/MonthlyComplianceRequire
 const ComplianceSubmission = require('../models/ComplianceSubmission');
 const { Department, UserDepartment } = require('../models/Department');
 const VendorContract = require('../models/VendorContract');
+const { Invoice } = require('../models/VendorTabs');
 const { verify_token, requireRole, requireAdminPanel, requireFileEdit, canCreateProject, JWT_SECRET } = require('../middleware/auth');
 
 const router = express.Router();
@@ -534,6 +535,33 @@ router.get('/projects', flexAuth, async (req, res) => {
   }
 });
 
+// Edit project (admin, hod only)
+router.put('/projects/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+  try {
+    const project = await Project.findByPk(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    const payload = sanitizeProject(req.body);
+    await project.update(payload);
+    res.json({ message: 'Project updated', project });
+  } catch (e) {
+    console.error('Error updating project:', e);
+    res.status(400).json({ error: e.message || 'Failed to update project' });
+  }
+});
+
+// Delete project (admin, hod only)
+router.delete('/projects/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+  try {
+    const project = await Project.findByPk(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    await project.destroy();
+    res.json({ message: 'Project deleted' });
+  } catch (e) {
+    console.error('Error deleting project:', e);
+    res.status(500).json({ error: e.message || 'Failed to delete project' });
+  }
+});
+
 // ==================== CONTRACTS ====================
 router.post('/contracts/upload-excel', flexAuth, requireFileEdit, upload.single('file'), async (req, res) => {
   try {
@@ -579,7 +607,8 @@ router.post('/contracts', flexAuth, requireFileEdit, async (req, res) => {
           ['scopeDeliverablesJson', 'scopeDeliverablesJson LONGTEXT NULL'],
           ['hrExcelFile', 'hrExcelFile VARCHAR(255) NULL'],
           ['hrExcelOriginalName', 'hrExcelOriginalName VARCHAR(255) NULL'],
-          ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL']
+          ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL'],
+          ['status', "status VARCHAR(32) NOT NULL DEFAULT 'Active'"]
         ];
         for (const [col, def] of missingDefs) {
           try {
@@ -599,6 +628,7 @@ router.post('/contracts', flexAuth, requireFileEdit, async (req, res) => {
           delete safePayload.hrExcelFile;
           delete safePayload.hrExcelOriginalName;
           delete safePayload.hrDeliverablesJson;
+          delete safePayload.status;
           contract = await Contract.create(safePayload);
         }
       } else {
@@ -651,6 +681,35 @@ router.get('/contracts', flexAuth, async (req, res) => {
     res.json(enriched);
   } catch (e) {
     res.json(DEFAULT_FALLBACK_CONTRACTS);
+  }
+});
+
+// Edit contract (admin, hod only)
+router.put('/contracts/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+  try {
+    const contract = await Contract.findByPk(req.params.id);
+    if (!contract) return res.status(404).json({ error: 'Contract not found' });
+    const payload = sanitizeContract(req.body);
+    if (payload.projectId === '' || payload.projectId === undefined) payload.projectId = null;
+    else if (payload.projectId !== null) payload.projectId = Number(payload.projectId) || null;
+    await contract.update(payload);
+    res.json({ message: 'Contract updated', contract });
+  } catch (e) {
+    console.error('Error updating contract:', e);
+    res.status(400).json({ error: e.message || 'Failed to update contract' });
+  }
+});
+
+// Delete contract (admin, hod only)
+router.delete('/contracts/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+  try {
+    const contract = await Contract.findByPk(req.params.id);
+    if (!contract) return res.status(404).json({ error: 'Contract not found' });
+    await contract.destroy();
+    res.json({ message: 'Contract deleted' });
+  } catch (e) {
+    console.error('Error deleting contract:', e);
+    res.status(500).json({ error: e.message || 'Failed to delete contract' });
   }
 });
 
@@ -804,7 +863,8 @@ router.get('/compliance/contracts', flexAuth, async (req, res) => {
         ['scopeDeliverablesJson', 'scopeDeliverablesJson LONGTEXT NULL'],
         ['hrExcelFile', 'hrExcelFile VARCHAR(255) NULL'],
         ['hrExcelOriginalName', 'hrExcelOriginalName VARCHAR(255) NULL'],
-        ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL']
+        ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL'],
+        ['status', "status VARCHAR(32) NOT NULL DEFAULT 'Active'"]
       ];
       for (const [col, def] of missingDefs) {
         try { await sequelize.query(`ALTER TABLE \`contracts\` ADD COLUMN ${def}`); } catch (_) {}
@@ -1262,6 +1322,8 @@ router.put('/compliance/submissions/:id/accept', verify_token, requireRole('admi
 
     await submission.save();
 
+    await checkAndSetContractComplete(submission.contractId);
+
     res.json({ message: 'Submission accepted', submission });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -1300,6 +1362,8 @@ router.put('/compliance/submissions/:id/reject', verify_token, requireRole('admi
     submission.revisionHistory = JSON.stringify(hist);
 
     await submission.save();
+
+    await checkAndSetContractComplete(submission.contractId);
 
     res.json({ message: 'Submission rejected', submission });
   } catch (e) {
@@ -1350,4 +1414,57 @@ router.get('/compliance/submissions/:id/download', verify_token, requireRole('ad
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Evaluate whether a contract is fully complete across technical compliance, HR/IR clearance, and invoice ledger
+async function checkAndSetContractComplete(contractId) {
+  try {
+    const contract = await Contract.findByPk(contractId);
+    if (!contract) return { complete: false, reason: 'Contract not found' };
+
+    // Technical compliance: all submissions for this contract must be accepted
+    const techSubs = await ComplianceSubmission.findAll({ where: { contractId: Number(contractId), type: 'technical' } });
+    const techComplete = techSubs.length > 0 && techSubs.every(s => s.status === 'accepted');
+
+    // HR/IR clearance: all submissions for this contract must be accepted
+    const hrirSubs = await ComplianceSubmission.findAll({ where: { contractId: Number(contractId), type: 'hrir' } });
+    const hrirComplete = hrirSubs.length > 0 && hrirSubs.every(s => s.status === 'accepted');
+
+    // Invoice ledger: all invoices for vendors linked to this contract must be paid
+    const vendorMappings = await VendorContract.findAll({ where: { contractId: Number(contractId) } });
+    const vendorIds = vendorMappings.map(vm => vm.vendorId);
+    let invoiceComplete = false;
+    if (vendorIds.length > 0) {
+      const invoices = await Invoice.findAll({ where: { vendorId: vendorIds } });
+      invoiceComplete = invoices.length > 0 && invoices.every(inv => inv.status === 'paid');
+    }
+
+    const allComplete = techComplete && hrirComplete && invoiceComplete;
+
+    if (allComplete && contract.status !== 'Complete') {
+      contract.status = 'Complete';
+      await contract.save();
+      return { complete: true, contractId, status: 'Complete' };
+    }
+    if (!allComplete && contract.status === 'Complete') {
+      contract.status = 'Active';
+      await contract.save();
+      return { complete: false, contractId, status: 'Active' };
+    }
+    return { complete: allComplete, contractId, status: contract.status };
+  } catch (e) {
+    console.error('checkAndSetContractComplete error:', e.message);
+    return { complete: false, error: e.message };
+  }
+}
+
+// Manual trigger to check and set contract completion status
+router.post('/contracts/:id/check-complete', verify_token, requireRole('admin', 'acceptor', 'hod', 'checker', 'reviewer', 'approver'), async (req, res) => {
+  try {
+    const result = await checkAndSetContractComplete(req.params.id);
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;
+module.exports.checkAndSetContractComplete = checkAndSetContractComplete;
