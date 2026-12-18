@@ -536,7 +536,7 @@ router.get('/projects', flexAuth, async (req, res) => {
 });
 
 // Edit project (admin, hod only)
-router.put('/projects/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+router.put('/projects/:id', flexAuth, requireRole('admin', 'hod'), async (req, res) => {
   try {
     const project = await Project.findByPk(req.params.id);
     if (!project) return res.status(404).json({ error: 'Project not found' });
@@ -550,7 +550,7 @@ router.put('/projects/:id', verify_token, requireRole('admin', 'hod'), async (re
 });
 
 // Delete project (admin, hod only)
-router.delete('/projects/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+router.delete('/projects/:id', flexAuth, requireRole('admin', 'hod'), async (req, res) => {
   try {
     const project = await Project.findByPk(req.params.id);
     if (!project) return res.status(404).json({ error: 'Project not found' });
@@ -685,7 +685,7 @@ router.get('/contracts', flexAuth, async (req, res) => {
 });
 
 // Edit contract (admin, hod only)
-router.put('/contracts/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+router.put('/contracts/:id', flexAuth, requireRole('admin', 'hod'), async (req, res) => {
   try {
     const contract = await Contract.findByPk(req.params.id);
     if (!contract) return res.status(404).json({ error: 'Contract not found' });
@@ -701,7 +701,7 @@ router.put('/contracts/:id', verify_token, requireRole('admin', 'hod'), async (r
 });
 
 // Delete contract (admin, hod only)
-router.delete('/contracts/:id', verify_token, requireRole('admin', 'hod'), async (req, res) => {
+router.delete('/contracts/:id', flexAuth, requireRole('admin', 'hod'), async (req, res) => {
   try {
     const contract = await Contract.findByPk(req.params.id);
     if (!contract) return res.status(404).json({ error: 'Contract not found' });
