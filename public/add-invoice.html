@@ -406,6 +406,13 @@
             <input type="text" id="dashInvPeriod" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #F8FAFC;" placeholder="Select a start and end date above">
           </div>
 
+          <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Contract No <span style="color:#DC2626;">*</span></label>
+            <select id="dashInvContractNo" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;" required>
+              <option value="">-- Select Contract --</option>
+            </select>
+          </div>
+
           <div class="gov-form-grid-2" style="margin-bottom: 16px;">
             <div>
               <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Your invoice number</label>
@@ -465,6 +472,7 @@
 
     let activeContract = null;
     let contractQuarters = [];
+    let vendorContracts = [];
     let currentCalPeriodKey = '';
     let calSelStart = null;
     let calSelStartDisp = null;
@@ -622,9 +630,11 @@
         }
       } catch (e) {}
 
+      // Store all vendor contracts (mapped contracts)
+      vendorContracts = fetchedContracts.length > 0 ? fetchedContracts : [];
       // Select active contract
-      if (fetchedContracts.length > 0) {
-        activeContract = fetchedContracts[0];
+      if (vendorContracts.length > 0) {
+        activeContract = vendorContracts[0];
       } else {
         // Fallback demo contract
         activeContract = {
@@ -646,6 +656,7 @@
       renderContractInfo();
       generateContractYears();
       renderYearDropdown();
+      populateContractSelect();
       await fetchAdminRequirements();
       renderInvoiceWindows();
       initCalendarTabs();
@@ -686,6 +697,24 @@
 
       const qRefEl = document.getElementById('v_ptQuarterlyRef');
       if (qRefEl) qRefEl.textContent = formatINR(quarterlyRef);
+    }
+
+    function populateContractSelect() {
+      const sel = document.getElementById('dashInvContractNo');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">-- Select Contract --</option>';
+      const list = vendorContracts.length > 0 ? vendorContracts : [activeContract];
+      list.forEach(function(c) {
+        const opt = document.createElement('option');
+        opt.value = c.contractNo || ('CNT-' + c.id);
+        opt.textContent = (c.contractNo || 'CNT-' + c.id) + ' — ' + (c.contractName || c.projectName || 'Master Contract');
+        opt.dataset.contractId = c.id;
+        sel.appendChild(opt);
+      });
+      // Pre-select the active contract
+      if (activeContract && activeContract.contractNo) {
+        sel.value = activeContract.contractNo;
+      }
     }
 
     // Generate quarters between effectiveDate and endDate
@@ -1030,6 +1059,12 @@
         alert('Please enter your invoice number.');
         return;
       }
+      const contractSelect = document.getElementById('dashInvContractNo');
+      const contractNo = (contractSelect && contractSelect.value) ? contractSelect.value : '';
+      if (!contractNo) {
+        alert('Please select a Contract No.');
+        return;
+      }
       if (baseVal <= 0) {
         alert('Please enter a valid taxable amount.');
         return;
@@ -1056,6 +1091,7 @@
         formData.append('selectedPeriod', period);
         formData.append('invoiceBaseAmount', baseVal);
         formData.append('taxAmount', gstVal);
+        formData.append('contractNo', contractNo);
         if (file) formData.append('file', file);
 
         const headers = {};

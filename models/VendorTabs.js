@@ -41,6 +41,7 @@ const HRIR = sequelize.define('HRIR', {
 const Invoice = sequelize.define('Invoice', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   vendorId: { type: DataTypes.INTEGER },
+  contractNo: { type: DataTypes.STRING },
   invoiceNo: { type: DataTypes.STRING },
   amount: { type: DataTypes.DECIMAL(15, 2) },
   status: { type: DataTypes.ENUM('pending', 'approved', 'rejected', 'paid'), defaultValue: 'pending' },

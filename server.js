@@ -41,7 +41,14 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, message: { error: 'Too many requests' } });
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  message: { error: 'Too many requests, please try again later' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.path === '/api/health'
+});
 app.use('/api/', limiter);
 
 // Static files
@@ -153,6 +160,7 @@ async function ensureSchema() {
     ['filePath', 'filePath VARCHAR(255) NULL'],
     ['financeStatus', "financeStatus VARCHAR(32) NULL DEFAULT 'not_yet_paid'"],
     ['referenceNumber', 'referenceNumber VARCHAR(255) NULL'],
+    ['contractNo', 'contractNo VARCHAR(255) NULL'],
     ['paymentDate', 'paymentDate DATE NULL'],
     ['amountPaid', 'amountPaid DECIMAL(15,2) NULL'],
     ['deduction', 'deduction DECIMAL(15,2) NULL'],

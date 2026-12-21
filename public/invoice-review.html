@@ -99,6 +99,7 @@
             <thead>
               <tr>
                 <th style="width: 50px;">S. No</th>
+                <th style="width: 140px;">Contract No</th>
                 <th>Vendor</th>
                 <th style="width: 150px;">Invoice No</th>
                 <th style="width: 130px;">Invoice Date</th>
@@ -111,7 +112,7 @@
               </tr>
             </thead>
             <tbody id="reviewBody">
-              <tr><td colspan="10" style="text-align: center; color: var(--muted); padding: 40px;">Loading invoices&hellip;</td></tr>
+              <tr><td colspan="11" style="text-align: center; color: var(--muted); padding: 40px;">Loading invoices&hellip;</td></tr>
             </tbody>
           </table>
         </div>
@@ -303,6 +304,7 @@
       tbody.innerHTML = invoices.map((inv, i) => {
         return '<tr>' +
           '<td style="font-weight: 600; color: var(--muted);">' + (i + 1) + '</td>' +
+          '<td style="font-weight: 700; font-family: monospace; color: var(--text-main);">' + escapeHtml(inv.contractNo || '-') + '</td>' +
           '<td style="font-weight: 700; color: var(--text-main);">' + escapeHtml(inv.vendorName || 'Vendor') + '</td>' +
           '<td style="font-weight: 700; font-family: monospace; color: var(--primary);">' + escapeHtml(inv.invoiceNo || '-') + '</td>' +
           '<td style="color: var(--text-secondary); font-family: monospace;">' + (inv.invoiceDate || inv.date || '-') + '</td>' +

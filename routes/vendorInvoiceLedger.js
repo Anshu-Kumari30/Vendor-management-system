@@ -196,7 +196,7 @@ router.get('/invoices', async (req, res) => {
   try {
     const where = {};
     if (req.user.role === 'vendor') where.vendorId = req.user.id;
-    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
+    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
 
     const invoices = await Invoice.findAll({ where, order: [['createdAt', 'DESC']] });
     if (req.user.role === 'vendor') return res.json(invoices);
@@ -220,7 +220,7 @@ router.get('/invoices/:id', async (req, res) => {
   try {
     const where = { id: req.params.id };
     if (req.user.role === 'vendor') where.vendorId = req.user.id;
-    else if (!isSeciRole(req.user)) return res.status(403).json({ error: 'Access denied' });
+    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
     const invoice = await Invoice.findOne({ where });
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
     res.json(invoice);
@@ -246,11 +246,13 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
       invoiceBaseAmount,
       taxAmount,
       periodStart,
-      periodEnd
+      periodEnd,
+      contractNo
     } = req.body;
     
     const invoice = await Invoice.create({
       vendorId: req.user.id,
+      contractNo,
       invoiceNo,
       amount,
       date,
@@ -301,7 +303,8 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
       invoiceDate,
       invoicePeriod,
       invoiceBaseAmount,
-      taxAmount
+      taxAmount,
+      contractNo
     } = req.body;
     
     invoice.invoiceNo = invoiceNo;
@@ -313,6 +316,7 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
     invoice.invoicePeriod = invoicePeriod;
     invoice.invoiceBaseAmount = invoiceBaseAmount;
     invoice.taxAmount = taxAmount;
+    if (contractNo !== undefined) invoice.contractNo = contractNo;
     if (req.body.periodStart) invoice.periodStart = req.body.periodStart;
     if (req.body.periodEnd) invoice.periodEnd = req.body.periodEnd;
     if (invoice.status === 'rejected') invoice.status = 'pending';
@@ -487,7 +491,7 @@ router.get('/invoices/:id/file', async (req, res) => {
   try {
     const where = { id: req.params.id };
     if (req.user.role === 'vendor') where.vendorId = req.user.id;
-    else if (!isSeciRole(req.user)) return res.status(403).json({ error: 'Access denied' });
+    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
     const invoice = await Invoice.findOne({ where });
     if (!invoice || !invoice.filePath) return res.status(404).json({ error: 'File not found' });
     res.setHeader('Content-Type', mime.lookup(invoice.fileName || invoice.filePath || 'invoice-file') || 'application/octet-stream');
