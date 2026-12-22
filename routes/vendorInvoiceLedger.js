@@ -494,8 +494,10 @@ router.get('/invoices/:id/file', async (req, res) => {
     else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
     const invoice = await Invoice.findOne({ where });
     if (!invoice || !invoice.filePath) return res.status(404).json({ error: 'File not found' });
-    res.setHeader('Content-Type', mime.lookup(invoice.fileName || invoice.filePath || 'invoice-file') || 'application/octet-stream');
-    res.download(invoice.filePath, invoice.fileName || 'invoice-file');
+    const absPath = path.resolve(invoice.filePath);
+    res.setHeader('Content-Type', mime.lookup(invoice.fileName || invoice.filePath || 'invoice-file') || 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="' + String(invoice.fileName || 'invoice-file').replace(/"/g, '') + '"');
+    res.sendFile(absPath);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

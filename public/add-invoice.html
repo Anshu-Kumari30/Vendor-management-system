@@ -401,16 +401,21 @@
       <div style="margin-top: 26px; border-top: 1px solid #E2E8F0; padding-top: 20px;">
         <div class="v-invoice-card-title" style="margin-bottom: 14px;">Invoice details</div>
         <form id="vendorInvoiceDetailsForm" onsubmit="handleVendorInvoiceSubmit(event)">
-          <div style="margin-bottom: 16px;">
-            <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Selected period</label>
-            <input type="text" id="dashInvPeriod" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #F8FAFC;" placeholder="Select a start and end date above">
+          <div class="gov-form-grid-2" style="margin-bottom: 16px;">
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Service Start Date <span style="color:#DC2626;">*</span></label>
+              <input type="date" id="dashInvServiceStart" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Service End Date <span style="color:#DC2626;">*</span></label>
+              <input type="date" id="dashInvServiceEnd" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;">
+            </div>
           </div>
+          <input type="hidden" id="dashInvPeriod">
 
           <div style="margin-bottom: 16px;">
             <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Contract No <span style="color:#DC2626;">*</span></label>
-            <select id="dashInvContractNo" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #FFFFFF;" required>
-              <option value="">-- Select Contract --</option>
-            </select>
+            <input type="text" id="dashInvContractNo" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; background: #F8FAFC; font-weight: 600;" placeholder="Assigned by Admin" required>
           </div>
 
           <div class="gov-form-grid-2" style="margin-bottom: 16px;">
@@ -426,8 +431,8 @@
 
           <div class="gov-form-grid-2" style="margin-bottom: 16px;">
             <div>
-              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">GST rate</label>
-              <input type="text" id="dashInvGstRate" value="18% — from your contract" readonly style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #475569; background: #F8FAFC;">
+              <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">GST rate (%)</label>
+              <input type="number" step="0.01" min="0" id="dashInvGstRate" value="18" oninput="recalcVendorInvoiceAmounts()" placeholder="e.g. 18" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; color: #1E293B; font-family: 'JetBrains Mono', monospace; background: #FFFFFF;">
             </div>
             <div>
               <label style="display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">GST amount</label>
@@ -563,17 +568,30 @@
         sel.appendChild(opt);
       });
       if (periodInput) periodInput.value = '';
+      const sStartEl = document.getElementById('dashInvServiceStart');
+      const sEndEl = document.getElementById('dashInvServiceEnd');
+      if (sStartEl) sStartEl.value = '';
+      if (sEndEl) sEndEl.value = '';
     }
 
     function onYearChange(){
       const sel = document.getElementById('dashInvYearSelect');
       const periodInput = document.getElementById('dashInvPeriod');
-      if (!sel || !periodInput) return;
+      const sStartEl = document.getElementById('dashInvServiceStart');
+      const sEndEl = document.getElementById('dashInvServiceEnd');
+      if (!sel) return;
       const idx = sel.value;
-      if (idx === '') { periodInput.value = ''; return; }
+      if (idx === '') {
+        if (periodInput) periodInput.value = '';
+        if (sStartEl) sStartEl.value = '';
+        if (sEndEl) sEndEl.value = '';
+        return;
+      }
       const yr = contractYears[parseInt(idx, 10)];
       if (yr) {
-        periodInput.value = yr.label + ': ' + yr.startDate + ' to ' + yr.endDate;
+        if (periodInput) periodInput.value = yr.label + ': ' + yr.startDate + ' to ' + yr.endDate;
+        if (sStartEl) sStartEl.value = yr.startDate || '';
+        if (sEndEl) sEndEl.value = yr.endDate || '';
       }
     }
 
@@ -622,15 +640,7 @@
         console.warn('Contracts API fetch fallback:', err.message);
       }
 
-      // Merge with localStorage contracts if admin recently created one
-      try {
-        const localContracts = JSON.parse(localStorage.getItem('vms_submitted_contracts') || '[]');
-        if (Array.isArray(localContracts) && localContracts.length > 0) {
-          fetchedContracts = [...localContracts, ...fetchedContracts];
-        }
-      } catch (e) {}
-
-      // Store all vendor contracts (mapped contracts)
+      // Store only contracts assigned to this vendor by Admin
       vendorContracts = fetchedContracts.length > 0 ? fetchedContracts : [];
       // Select active contract
       if (vendorContracts.length > 0) {
@@ -700,20 +710,13 @@
     }
 
     function populateContractSelect() {
-      const sel = document.getElementById('dashInvContractNo');
-      if (!sel) return;
-      sel.innerHTML = '<option value="">-- Select Contract --</option>';
-      const list = vendorContracts.length > 0 ? vendorContracts : [activeContract];
-      list.forEach(function(c) {
-        const opt = document.createElement('option');
-        opt.value = c.contractNo || ('CNT-' + c.id);
-        opt.textContent = (c.contractNo || 'CNT-' + c.id) + ' — ' + (c.contractName || c.projectName || 'Master Contract');
-        opt.dataset.contractId = c.id;
-        sel.appendChild(opt);
-      });
-      // Pre-select the active contract
+      const inp = document.getElementById('dashInvContractNo');
+      if (!inp) return;
       if (activeContract && activeContract.contractNo) {
-        sel.value = activeContract.contractNo;
+        inp.value = activeContract.contractNo;
+        inp.dataset.contractId = activeContract.id || '';
+      } else {
+        inp.value = '';
       }
     }
 
@@ -1013,8 +1016,10 @@
         }
       });
 
-      // Update Selected Period input
+      // Update Selected Period & Service Start/End Date inputs
       const periodInput = document.getElementById('dashInvPeriod');
+      const sStartEl = document.getElementById('dashInvServiceStart');
+      const sEndEl = document.getElementById('dashInvServiceEnd');
       if (periodInput) {
         if (calSelStart && calSelEnd) {
           periodInput.value = calSelStartDisp + ' to ' + calSelEndDisp;
@@ -1022,20 +1027,24 @@
           periodInput.value = calSelStartDisp + ' to [Select End Date]';
         }
       }
+      if (sStartEl && calSelStart) sStartEl.value = calSelStart;
+      if (sEndEl && calSelEnd) sEndEl.value = calSelEnd;
     }
 
     function recalcVendorInvoiceAmounts() {
       const baseEl = document.getElementById('dashInvBase');
+      const gstRateEl = document.getElementById('dashInvGstRate');
       const gstEl = document.getElementById('dashInvGstDisplay');
       const totalEl = document.getElementById('dashInvTotalDisplay');
       if (!baseEl) return;
       const val = parseFloat(baseEl.value) || 0;
+      const gstRate = gstRateEl ? (parseFloat(gstRateEl.value) || 0) : 18;
       if (val <= 0) {
         if (gstEl) gstEl.textContent = '₹ 0';
         if (totalEl) totalEl.textContent = '₹ 0';
         return;
       }
-      const gst = Number((val * 0.18).toFixed(2));
+      const gst = Number((val * (gstRate / 100)).toFixed(2));
       const tot = Number((val + gst).toFixed(2));
       if (gstEl) gstEl.textContent = formatINR(gst);
       if (totalEl) totalEl.textContent = formatINR(tot);
@@ -1044,15 +1053,18 @@
     async function handleVendorInvoiceSubmit(e) {
       e.preventDefault();
       const invNo = (document.getElementById('dashInvNo').value || '').trim();
-      const period = (document.getElementById('dashInvPeriod').value || '').trim();
+      const sStart = (document.getElementById('dashInvServiceStart')?.value || '').trim();
+      const sEnd = (document.getElementById('dashInvServiceEnd')?.value || '').trim();
+      const periodRaw = (document.getElementById('dashInvPeriod')?.value || '').trim();
+      const period = (sStart && sEnd) ? (sStart + ' to ' + sEnd) : periodRaw;
       const baseVal = parseFloat(document.getElementById('dashInvBase').value) || 0;
+      const gstRate = parseFloat(document.getElementById('dashInvGstRate')?.value) || 0;
       const fileInput = document.getElementById('dashInvPdfFile');
       const statusMsg = document.getElementById('vendorInvoiceStatusMsg');
       const submitBtn = document.getElementById('btnSubmitVendorInvoice');
 
-      const yearSelect = document.getElementById('dashInvYearSelect');
-      if (!yearSelect || !yearSelect.value) {
-        alert('Please select a Contract Year from the Selected Period dropdown.');
+      if (!sStart || !sEnd) {
+        alert('Please select Service Start Date and Service End Date.');
         return;
       }
       if (!invNo) {
@@ -1062,7 +1074,7 @@
       const contractSelect = document.getElementById('dashInvContractNo');
       const contractNo = (contractSelect && contractSelect.value) ? contractSelect.value : '';
       if (!contractNo) {
-        alert('Please select a Contract No.');
+        alert('No Contract No is assigned to your vendor account. Please contact Admin.');
         return;
       }
       if (baseVal <= 0) {
@@ -1070,7 +1082,7 @@
         return;
       }
 
-      const gstVal = Number((baseVal * 0.18).toFixed(2));
+      const gstVal = Number((baseVal * (gstRate / 100)).toFixed(2));
       const totalVal = Number((baseVal + gstVal).toFixed(2));
       const todayStr = new Date().toISOString().split('T')[0];
       const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
