@@ -394,6 +394,9 @@ router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
       invoice.taxableTotalAmount = req.body.taxableTotalAmount === '' || req.body.taxableTotalAmount == null ? null : req.body.taxableTotalAmount;
       invoice.paymentUtr = req.body.paymentUtr || null;
       invoice.invoiceApprovedDate = req.body.invoiceApprovedDate || invoice.invoiceApprovedDate;
+      invoice.gstPaid = req.body.gstPaid === '' || req.body.gstPaid == null ? invoice.gstPaid : req.body.gstPaid;
+      invoice.itTdsDeducted = req.body.itTdsDeducted === '' || req.body.itTdsDeducted == null ? invoice.itTdsDeducted : req.body.itTdsDeducted;
+      invoice.gstTdsDeducted = req.body.gstTdsDeducted === '' || req.body.gstTdsDeducted == null ? invoice.gstTdsDeducted : req.body.gstTdsDeducted;
     } else {
       // Update finance fields during review (not paid yet)
       invoice.contractAmount = req.body.contractAmount === '' || req.body.contractAmount == null ? null : req.body.contractAmount;
@@ -405,9 +408,15 @@ router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
       invoice.paymentUtr = req.body.paymentUtr || null;
       invoice.paymentDate = req.body.paymentDate || null;
       invoice.invoiceApprovedDate = req.body.invoiceApprovedDate || invoice.invoiceApprovedDate;
+      invoice.gstPaid = req.body.gstPaid === '' || req.body.gstPaid == null ? invoice.gstPaid : req.body.gstPaid;
+      invoice.itTdsDeducted = req.body.itTdsDeducted === '' || req.body.itTdsDeducted == null ? invoice.itTdsDeducted : req.body.itTdsDeducted;
+      invoice.gstTdsDeducted = req.body.gstTdsDeducted === '' || req.body.gstTdsDeducted == null ? invoice.gstTdsDeducted : req.body.gstTdsDeducted;
     }
     await invoice.save();
     const metadata = {
+      gstPaid: invoice.gstPaid,
+      itTdsDeducted: invoice.itTdsDeducted,
+      gstTdsDeducted: invoice.gstTdsDeducted,
       deduction: invoice.deduction,
       retention: invoice.retention,
       paymentUtr: invoice.paymentUtr,
@@ -426,6 +435,42 @@ router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
     }
 
     res.json({ message: paid ? 'Invoice marked paid' : 'Finance details updated', invoice });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Settle retention for an invoice
+router.post('/invoices/:id/settle-retention', financeEditor, async (req, res) => {
+  try {
+    const invoice = await Invoice.findByPk(req.params.id);
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    if (!(Number(invoice.retention || 0) > 0)) {
+      return res.status(400).json({ error: 'No retention amount is recorded on this invoice' });
+    }
+    const { retentionSettledAmount, retentionSettledDate, retentionSettledUtr, retentionSettledRemarks } = req.body;
+    invoice.retentionSettled = true;
+    invoice.retentionSettledAmount = retentionSettledAmount === '' || retentionSettledAmount == null ? invoice.retention : retentionSettledAmount;
+    invoice.retentionSettledDate = retentionSettledDate || new Date().toISOString().split('T')[0];
+    invoice.retentionSettledUtr = retentionSettledUtr || null;
+    invoice.retentionSettledRemarks = retentionSettledRemarks || null;
+    await invoice.save();
+
+    await recordMovement(
+      invoice.id,
+      'finance_updated',
+      invoice.status,
+      invoice.status,
+      req,
+      'Retention settled: ' + (invoice.retentionSettledRemarks || 'Settled'),
+      {
+        retentionSettledAmount: invoice.retentionSettledAmount,
+        retentionSettledDate: invoice.retentionSettledDate,
+        retentionSettledUtr: invoice.retentionSettledUtr
+      }
+    );
+
+    res.json({ message: 'Retention settled successfully', invoice });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

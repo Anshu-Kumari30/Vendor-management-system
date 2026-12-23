@@ -1,8 +1,11 @@
+require('dotenv').config();
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
+const mysql = require('mysql2/promise');
+const logger = require('./config/logger');
 const sequelize = require('./config/database');
 require('./models/User');
 require('./models/Project');
@@ -154,6 +157,14 @@ async function ensureSchema() {
     ['invoicePeriod', 'invoicePeriod VARCHAR(255) NULL'],
     ['invoiceBaseAmount', 'invoiceBaseAmount DECIMAL(15,2) NULL'],
     ['taxAmount', 'taxAmount DECIMAL(15,2) NULL'],
+    ['gstPaid', 'gstPaid DECIMAL(15,2) NULL'],
+    ['itTdsDeducted', 'itTdsDeducted DECIMAL(15,2) NULL'],
+    ['gstTdsDeducted', 'gstTdsDeducted DECIMAL(15,2) NULL'],
+    ['retentionSettled', 'retentionSettled TINYINT(1) NULL DEFAULT 0'],
+    ['retentionSettledAmount', 'retentionSettledAmount DECIMAL(15,2) NULL'],
+    ['retentionSettledDate', 'retentionSettledDate DATE NULL'],
+    ['retentionSettledUtr', 'retentionSettledUtr VARCHAR(255) NULL'],
+    ['retentionSettledRemarks', 'retentionSettledRemarks TEXT NULL'],
     ['periodStart', 'periodStart DATE NULL'],
     ['periodEnd', 'periodEnd DATE NULL'],
     ['fileName', 'fileName VARCHAR(255) NULL'],
@@ -209,11 +220,72 @@ async function ensureSchema() {
   } catch (_) {}
 }
 
-sequelize.sync({ force: false }).then(async () => {
-  await ensureSchema();
-  console.log('Database connected');
-  app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
-}).catch((err) => {
-  console.warn('Database connection unavailable, starting HTTP server in resilient mode:', err.message);
-  app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT} (resilient fallback mode)`));
-});
+async function ensureDatabaseExists(host, port, user, password, dbName) {
+  logger.info(`Ensuring database: ${dbName}`);
+  const conn = await mysql.createConnection({ host, port: Number(port), user, password });
+  try {
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName.replace(/`/g, '')}\``);
+    logger.info(`Database '${dbName}' ensured.`);
+  } finally {
+    await conn.end();
+  }
+}
+
+async function waitForMySQL(maxRetries = 5, delayMs = 1500) {
+  const start = Date.now();
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      await sequelize.authenticate();
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      logger.info('MySQL is ready');
+      logger.info(`Waiting for MySQL completed in ${elapsed}s`);
+      return true;
+    } catch (err) {
+      if (attempt === maxRetries) throw err;
+      logger.warn(`MySQL not ready (attempt ${attempt}/${maxRetries}): ${err.message}`);
+      await new Promise(r => setTimeout(r, delayMs));
+    }
+  }
+}
+
+async function bootstrap() {
+  const dbHost = process.env.DB_HOST || '127.0.0.1';
+  const dbPort = process.env.DB_PORT || 3306;
+  const dbUser = process.env.DB_USER || 'root';
+  const dbPass = process.env.DB_PASS || 'root0930@';
+  const dbName = process.env.DB_NAME || 'vendor_mgmt_db';
+  const envName = process.env.NODE_ENV || 'development';
+
+  logger.info(`Starting with DB_HOST=${dbHost} DB_PORT=${dbPort} DB_USER=${dbUser}`);
+
+  try {
+    await ensureDatabaseExists(dbHost, dbPort, dbUser, dbPass, dbName);
+    await waitForMySQL();
+
+    const tableStart = Date.now();
+    try {
+      await sequelize.sync({ force: false });
+    } catch (syncErr) {
+      if (syncErr && (syncErr.parent?.code === 'ER_TOO_MANY_KEYS' || String(syncErr.message).includes('ER_TOO_MANY_KEYS'))) {
+        logger.warn('Skipping schema alter due to ER_TOO_MANY_KEYS (too many indexes). Continuing startup.');
+      } else {
+        throw syncErr;
+      }
+    }
+    await ensureSchema();
+    const tableElapsed = ((Date.now() - tableStart) / 1000).toFixed(1);
+    logger.info(`Creating tables completed in ${tableElapsed}s`);
+  } catch (err) {
+    logger.warn(`Database connection unavailable, starting HTTP server in resilient mode: ${err.message}`);
+  }
+
+  logger.info(`ENVIRONMENT - ${envName}`);
+  const expressStart = Date.now();
+  app.listen(PORT, () => {
+    const expressElapsed = ((Date.now() - expressStart) / 1000).toFixed(1);
+    logger.info(`Express server running at port ${PORT}`);
+    logger.info(`Starting Express completed in ${expressElapsed}s`);
+  });
+}
+
+bootstrap();

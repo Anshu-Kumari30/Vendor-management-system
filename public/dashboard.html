@@ -651,24 +651,38 @@
         </div>
 
         <!-- Invoices Table (hidden while the Add Invoice form is open) -->
-        <div class="gov-table-container" id="invoicesTableWrap">
+        <div class="gov-table-container" id="invoicesTableWrap" style="overflow-x: auto;">
+          <style>
+            #invoicesTable { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+            #invoicesTable th, #invoicesTable td { padding: 10px 7px !important; }
+            #invoicesTable th { font-size: 10px !important; white-space: nowrap; }
+            #invoicesTable td:nth-child(5),
+            #invoicesTable td:nth-child(6),
+            #invoicesTable td:nth-child(7),
+            #invoicesTable td:nth-child(8),
+            #invoicesTable td:nth-child(9),
+            #invoicesTable td:nth-child(10) { white-space: nowrap; font-size: 11.5px; }
+          </style>
           <table class="gov-enterprise-table" id="invoicesTable">
             <thead>
               <tr>
-                <th style="width: 60px;">S. No.</th>
+                <th style="width: 38px;">S.No</th>
                 <th>Invoice No</th>
-                <th>Invoice Date</th>
+                <th>Date</th>
                 <th>Billing Period</th>
-                <th style="text-align: right;">Base Amount</th>
-                <th style="text-align: right;">Tax Amount</th>
-                <th style="text-align: right;">Total Amount</th>
+                <th style="text-align: right;">Base</th>
+                <th style="text-align: right;">GST Paid</th>
+                <th style="text-align: right;">IT TDS</th>
+                <th style="text-align: right;">GST TDS</th>
+                <th style="text-align: right;">Total</th>
+                <th style="text-align: right;">Retention</th>
                 <th>Status</th>
                 <th style="text-align: right;">Actions</th>
               </tr>
             </thead>
             <tbody id="invoicesTableBody">
               <tr>
-                <td colspan="9" style="text-align: center; color: #6B7280; padding: 48px;">
+                <td colspan="12" style="text-align: center; color: #6B7280; padding: 48px;">
                   Loading invoice ledger records...
                 </td>
               </tr>
@@ -2618,10 +2632,16 @@
         const isApproved = (inv.status || '').indexOf('Approved') !== -1 || (inv.status || '').indexOf('Paid') !== -1;
         const base = Number(inv.baseAmount || inv.invoiceBaseAmount || 0);
         const tax = Number(inv.taxAmount || 0);
+        const gstPaid = Number((inv.gstPaid !== undefined && inv.gstPaid !== null) ? inv.gstPaid : tax);
+        const itTds = Number(inv.itTdsDeducted || 0);
+        const gstTds = Number(inv.gstTdsDeducted || 0);
+        const retVal = Number(inv.retention || 0);
         const tot = Number(inv.totalAmount || inv.amount || 0);
 
-        const fileLink = inv.fileName ? 
-          '<a href="#" onclick="openInvoiceFile(' + inv.id + '); return false;" style="margin-left: 6px; color: #047857; font-weight: 700; font-size: 11.5px; text-decoration: none;">e-Bill</a>' : '';
+        const storedFile = inv.filePath ? String(inv.filePath).split(/[\\/]/).pop() : '';
+        const fileLink = storedFile ?
+          '<a href="/uploads/' + encodeURIComponent(storedFile) + '" target="_blank" style="margin-left: 6px; color: #047857; font-weight: 700; font-size: 11.5px; text-decoration: none;">e-Bill</a>' :
+          (inv.fileName ? '<a href="#" onclick="openInvoiceFile(' + inv.id + '); return false;" style="margin-left: 6px; color: #047857; font-weight: 700; font-size: 11.5px; text-decoration: none;">e-Bill</a>' : '');
 
         const role = sessionUser ? sessionUser.role : '';
         const isAcceptorOrSeci = ['acceptor', 'admin', 'hod', 'checker', 'reviewer', 'approver', 'vendor'].includes(role);
@@ -2649,8 +2669,11 @@
           '<td>' + (inv.invoiceDate || inv.date || '—') + '</td>' +
           '<td>' + escapeHtml(inv.period || inv.selectedPeriod || inv.invoicePeriod || 'Quarterly Window') + '</td>' +
           '<td style="text-align: right; font-weight: 600; font-family: \'JetBrains Mono\', monospace;">' + formatINR(base) + '</td>' +
-          '<td style="text-align: right; color: #6B7280; font-family: \'JetBrains Mono\', monospace;">' + formatINR(tax) + '</td>' +
+          '<td style="text-align: right; color: #6B7280; font-family: \'JetBrains Mono\', monospace;">' + formatINR(gstPaid) + '</td>' +
+          '<td style="text-align: right; color: #6B7280; font-family: \'JetBrains Mono\', monospace;">' + formatINR(itTds) + '</td>' +
+          '<td style="text-align: right; color: #6B7280; font-family: \'JetBrains Mono\', monospace;">' + formatINR(gstTds) + '</td>' +
           '<td style="text-align: right; font-weight: 700; color: #047857; font-family: \'JetBrains Mono\', monospace;">' + formatINR(tot) + '</td>' +
+          '<td style="text-align: right; font-family: \'JetBrains Mono\', monospace; color: #B45309; font-weight: 600;">' + formatINR(retVal) + (inv.retentionSettled ? '<div style="font-size:10px;color:#047857;font-weight:700;">Settled</div>' : '') + '</td>' +
           '<td><span class="gov-status-pill ' + (isApproved ? 'status-active' : (isRejectedInv ? 'status-rejected' : 'status-pending')) + '">● ' + (inv.status || 'Under Review') + '</span>' + rejNote + '</td>' +
           '<td style="text-align: right;">' +
             actionBtns +
@@ -2658,25 +2681,51 @@
           '</td>' +
         '</tr>';
 
+        const retentionSettlementHtml = (retVal > 0) ? (
+          inv.retentionSettled ? (
+            '<div style="margin-top:14px;padding:12px 14px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:6px;font-size:12px;">' +
+              '<div style="font-weight:800;color:#065F46;margin-bottom:4px;">Retention Settled</div>' +
+              '<div><strong>Settled Amount:</strong> ' + formatINR(inv.retentionSettledAmount || retVal) +
+              ' &nbsp;|&nbsp; <strong>Date:</strong> ' + escapeHtml(inv.retentionSettledDate || '—') +
+              ' &nbsp;|&nbsp; <strong>UTR:</strong> ' + escapeHtml(inv.retentionSettledUtr || '—') + '</div>' +
+              (inv.retentionSettledRemarks ? '<div style="margin-top:4px;color:#047857;"><strong>Remarks:</strong> ' + escapeHtml(inv.retentionSettledRemarks) + '</div>' : '') +
+            '</div>'
+          ) : (
+            '<div style="margin-top:14px;padding:12px 14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;">' +
+              '<div style="font-weight:800;font-size:12.5px;color:#92400E;margin-bottom:8px;">Retention Settlement Form (Retention Held: ' + formatINR(retVal) + ')</div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12px;">' +
+                '<label>Settled Amount<input type="number" step="0.01" id="ret_amt_' + inv.id + '" value="' + retVal + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                '<label>Settlement Date<input type="date" id="ret_date_' + inv.id + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                '<label>Settlement UTR / Ref<input type="text" id="ret_utr_' + inv.id + '" placeholder="UTR / Reference No." style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                '<label>Settlement Remarks<input type="text" id="ret_rem_' + inv.id + '" placeholder="Remarks" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+              '</div>' +
+              '<button type="button" style="margin-top:10px;padding:6px 14px;background:#B45309;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="settleInvoiceRetention(' + inv.id + ')">Settle Retention</button>' +
+            '</div>'
+          )
+        ) : '';
+
         const finRow = (isAcceptorOrSeci && isAcceptedInv && inv.id) ? (
           '<tr id="invFinRow_' + inv.id + '" style="display:none;background:#F8FAFC;">' +
-            '<td colspan="9" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
+            '<td colspan="12" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
               '<div style="display:grid;grid-template-columns:1fr;gap:20px;">' +
                 '<div>' +
                   '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">Finance &amp; Payment Details</div>' +
-                  '<div style="display:grid;grid-template-columns:1fr;gap:8px;font-size:12px;">' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12px;">' +
                     '<label>Contract Amount (Base)<input type="number" step="0.01" id="fin_base_' + inv.id + '" value="' + (inv.contractAmount || base || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Tax<input type="number" step="0.01" id="fin_tax_' + inv.id + '" value="' + (inv.taxAmount || tax || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>GST Paid<input type="number" step="0.01" id="fin_gstPaid_' + inv.id + '" value="' + gstPaid + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>IT TDS Deducted<input type="number" step="0.01" id="fin_itTds_' + inv.id + '" value="' + itTds + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>GST TDS Deducted<input type="number" step="0.01" id="fin_gstTds_' + inv.id + '" value="' + gstTds + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label>Total Amount<input type="number" step="0.01" id="fin_tot_' + inv.id + '" value="' + (inv.amount || tot || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label>Deduction<input type="number" step="0.01" id="fin_ded_' + inv.id + '" value="' + (inv.deduction || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label style="grid-column:span 2;">Deduction Remarks<input type="text" id="fin_dedRem_' + inv.id + '" value="' + escapeHtml(inv.deductionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + (inv.retention || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + retVal + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label>Retention Remarks<input type="text" id="fin_retRem_' + inv.id + '" value="' + escapeHtml(inv.retentionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label>Payment UTR<input type="text" id="fin_utr_' + inv.id + '" value="' + escapeHtml(inv.paymentUtr || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label>Payment Date<input type="date" id="fin_payDate_' + inv.id + '" value="' + (inv.paymentDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                     '<label style="grid-column:span 2;">Invoice Approved Date<input type="date" id="fin_appDate_' + inv.id + '" value="' + (inv.invoiceApprovedDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
                   '</div>' +
                   '<button type="button" style="margin-top:10px;padding:6px 14px;background:#4937C7;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="saveInvoiceFinance(' + inv.id + ')">Save Finance Details</button>' +
+                  retentionSettlementHtml +
                 '</div>' +
                 '<div>' +
                   '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">File in Movement</div>' +
@@ -2834,11 +2883,36 @@
       btn && btn.classList.toggle('imt-toggle--open', open);
     }
 
+    async function settleInvoiceRetention(id) {
+      const token = localStorage.getItem('token');
+      const payload = {
+        retentionSettledAmount: document.getElementById('ret_amt_' + id)?.value || 0,
+        retentionSettledDate: document.getElementById('ret_date_' + id)?.value || null,
+        retentionSettledUtr: document.getElementById('ret_utr_' + id)?.value || '',
+        retentionSettledRemarks: document.getElementById('ret_rem_' + id)?.value || ''
+      };
+      const res = await fetch('/api/vendor/invoice-ledger/invoices/' + id + '/settle-retention', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        alert('Retention settled successfully!');
+        loadInvoicesData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to settle retention');
+      }
+    }
+
     async function saveInvoiceFinance(id) {
       const token = localStorage.getItem('token');
       const payload = {
         contractAmount: document.getElementById('fin_base_' + id)?.value || 0,
-        taxAmount: document.getElementById('fin_tax_' + id)?.value || 0,
+        gstPaid: document.getElementById('fin_gstPaid_' + id)?.value || 0,
+        itTdsDeducted: document.getElementById('fin_itTds_' + id)?.value || 0,
+        gstTdsDeducted: document.getElementById('fin_gstTds_' + id)?.value || 0,
+        taxAmount: document.getElementById('fin_gstPaid_' + id)?.value || 0,
         amount: document.getElementById('fin_tot_' + id)?.value || 0,
         deduction: document.getElementById('fin_ded_' + id)?.value || 0,
         deductionRemarks: document.getElementById('fin_dedRem_' + id)?.value || '',
