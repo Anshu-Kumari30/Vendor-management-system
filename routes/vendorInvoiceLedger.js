@@ -241,10 +241,12 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
       date, 
       remarks,
       selectedPeriod,
+      selectedPeriodLabel,
       invoiceDate,
       invoicePeriod,
       invoiceBaseAmount,
       taxAmount,
+      gstRate,
       periodStart,
       periodEnd,
       contractNo
@@ -257,7 +259,7 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
       amount,
       date,
       remarks,
-      selectedPeriod,
+      selectedPeriod: selectedPeriodLabel || selectedPeriod,
       invoiceDate,
       invoicePeriod,
       invoiceBaseAmount,
@@ -270,7 +272,20 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
       status: 'pending'
     });
     
-    await recordMovement(invoice.id, 'submitted', null, 'pending', req, 'Invoice submitted by vendor', { invoiceNo, amount });
+    const storedFileUrl = invoice.filePath ? ('/uploads/' + path.basename(invoice.filePath)) : null;
+    await recordMovement(invoice.id, 'submitted', null, 'pending', req, 'Invoice submitted by vendor', {
+      selectedPeriod: selectedPeriodLabel || selectedPeriod,
+      serviceStartDate: periodStart || null,
+      serviceEndDate: periodEnd || null,
+      contractNo,
+      invoiceNo,
+      taxableValue: invoiceBaseAmount,
+      gstRate: gstRate || null,
+      gstAmount: taxAmount,
+      totalInvoiceValue: amount,
+      fileName: invoice.fileName,
+      fileUrl: storedFileUrl
+    });
 
     res.status(201).json({ message: 'Invoice submitted successfully', invoice });
   } catch (e) {
@@ -278,8 +293,8 @@ router.post('/invoices', vendorOnly, upload.single('file'), async (req, res) => 
   }
 });
 
-// Update invoice (only if pending)
-router.put('/invoices/:id', vendorOnly, async (req, res) => {
+// Update / Resubmit invoice (only if pending or rejected)
+router.put('/invoices/:id', vendorOnly, upload.single('file'), async (req, res) => {
   try {
     if (!canEditFiles(req.user)) {
       return res.status(403).json({ error: 'View access cannot update invoices' });
@@ -294,16 +309,21 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
       return res.status(400).json({ error: 'Only a pending or returned invoice can be updated' });
     }
     
+    const prevStatus = invoice.status;
     const { 
       invoiceNo, 
       amount, 
       date, 
       remarks,
       selectedPeriod,
+      selectedPeriodLabel,
       invoiceDate,
       invoicePeriod,
       invoiceBaseAmount,
       taxAmount,
+      gstRate,
+      periodStart,
+      periodEnd,
       contractNo
     } = req.body;
     
@@ -311,18 +331,35 @@ router.put('/invoices/:id', vendorOnly, async (req, res) => {
     invoice.amount = amount;
     invoice.date = date;
     invoice.remarks = remarks;
-    invoice.selectedPeriod = selectedPeriod;
+    invoice.selectedPeriod = selectedPeriodLabel || selectedPeriod;
     invoice.invoiceDate = invoiceDate;
     invoice.invoicePeriod = invoicePeriod;
     invoice.invoiceBaseAmount = invoiceBaseAmount;
     invoice.taxAmount = taxAmount;
     if (contractNo !== undefined) invoice.contractNo = contractNo;
-    if (req.body.periodStart) invoice.periodStart = req.body.periodStart;
-    if (req.body.periodEnd) invoice.periodEnd = req.body.periodEnd;
+    if (periodStart) invoice.periodStart = periodStart;
+    if (periodEnd) invoice.periodEnd = periodEnd;
+    if (req.file) {
+      invoice.fileName = req.file.originalname;
+      invoice.filePath = req.file.path;
+    }
     if (invoice.status === 'rejected') invoice.status = 'pending';
     await invoice.save();
     
-    await recordMovement(invoice.id, 'updated', 'rejected', 'pending', req, 'Invoice resubmitted after rejection', { invoiceNo });
+    const storedFileUrl = invoice.filePath ? ('/uploads/' + path.basename(invoice.filePath)) : null;
+    await recordMovement(invoice.id, 'updated', prevStatus, 'pending', req, 'Invoice resubmitted after rejection', {
+      selectedPeriod: invoice.selectedPeriod,
+      serviceStartDate: invoice.periodStart,
+      serviceEndDate: invoice.periodEnd,
+      contractNo: invoice.contractNo,
+      invoiceNo: invoice.invoiceNo,
+      taxableValue: invoice.invoiceBaseAmount,
+      gstRate: gstRate || null,
+      gstAmount: invoice.taxAmount,
+      totalInvoiceValue: invoice.amount,
+      fileName: invoice.fileName,
+      fileUrl: storedFileUrl
+    });
 
     res.json({ message: 'Invoice updated', invoice });
   } catch (e) {
@@ -348,7 +385,20 @@ router.post('/invoices/:id/decision', financeEditor, async (req, res) => {
       invoice.acceptedBy = null;
       invoice.acceptedAt = null;
       await invoice.save();
-      await recordMovement(invoice.id, 'rejected', fromStatus, 'rejected', req, req.body.remarks || 'Returned to vendor', { rejectionRemarks: invoice.rejectionRemarks });
+      const rejFileUrl = invoice.filePath ? ('/uploads/' + path.basename(invoice.filePath)) : null;
+      await recordMovement(invoice.id, 'rejected', fromStatus, 'rejected', req, req.body.remarks || 'Returned to vendor', {
+        rejectionRemarks: invoice.rejectionRemarks,
+        selectedPeriod: invoice.selectedPeriod,
+        serviceStartDate: invoice.periodStart,
+        serviceEndDate: invoice.periodEnd,
+        contractNo: invoice.contractNo,
+        invoiceNo: invoice.invoiceNo,
+        taxableValue: invoice.invoiceBaseAmount,
+        gstAmount: invoice.taxAmount,
+        totalInvoiceValue: invoice.amount,
+        fileName: invoice.fileName,
+        fileUrl: rejFileUrl
+      });
       res.json({ message: 'Invoice returned to vendor', invoice });
     } else if (req.body.decision === 'accept') {
       const fromStatus = invoice.status;
@@ -382,6 +432,9 @@ router.post('/invoices/:id/finance', financeEditor, async (req, res) => {
     const paid = req.body.financeStatus === 'paid';
     invoice.financeStatus = paid ? 'paid' : 'not_yet_paid';
     invoice.status = paid ? 'paid' : invoice.status;
+    if (req.body.amount !== undefined && req.body.amount !== '' && req.body.amount !== null) {
+      invoice.amount = req.body.amount;
+    }
     if (paid) {
       invoice.referenceNumber = req.body.referenceNumber || null;
       invoice.paymentDate = req.body.paymentDate || null;

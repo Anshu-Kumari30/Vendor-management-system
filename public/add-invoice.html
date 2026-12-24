@@ -668,6 +668,30 @@
       renderYearDropdown();
       populateContractSelect();
       await fetchAdminRequirements();
+      const resubmitId = new URLSearchParams(window.location.search).get('resubmitId');
+      if (resubmitId && token) {
+        try {
+          const rRes = await fetch('/api/vendor/invoice-ledger/invoices/' + resubmitId, {
+            headers: { Authorization: 'Bearer ' + token }
+          });
+          if (rRes.ok) {
+            const inv = await rRes.json();
+            if (inv) {
+              if (inv.periodStart) document.getElementById('dashInvServiceStart').value = inv.periodStart;
+              if (inv.periodEnd) document.getElementById('dashInvServiceEnd').value = inv.periodEnd;
+              if (inv.invoiceNo) document.getElementById('dashInvNo').value = inv.invoiceNo;
+              if (inv.invoiceBaseAmount) document.getElementById('dashInvBase').value = inv.invoiceBaseAmount;
+              if (inv.invoiceBaseAmount && inv.taxAmount) {
+                const rate = Number(((Number(inv.taxAmount) / Number(inv.invoiceBaseAmount)) * 100).toFixed(2));
+                if (!isNaN(rate)) document.getElementById('dashInvGstRate').value = rate;
+              }
+              recalcVendorInvoiceAmounts();
+              const btn = document.getElementById('btnSubmitVendorInvoice');
+              if (btn) btn.textContent = 'Re-submit invoice';
+            }
+          }
+        } catch (_) {}
+      }
       renderInvoiceWindows();
       initCalendarTabs();
     }
@@ -1092,6 +1116,9 @@
       submitBtn.textContent = 'Submitting...';
 
       // 1. Try sending to backend API
+      const resubmitId = new URLSearchParams(window.location.search).get('resubmitId');
+      const yearSelect = document.getElementById('dashInvYearSelect');
+      const selectedPeriodLabel = (yearSelect && yearSelect.selectedIndex > 0) ? yearSelect.options[yearSelect.selectedIndex].text : period;
       try {
         const token = localStorage.getItem('token');
         const formData = new FormData();
@@ -1101,7 +1128,11 @@
         formData.append('invoiceDate', todayStr);
         formData.append('invoicePeriod', period);
         formData.append('selectedPeriod', period);
+        formData.append('selectedPeriodLabel', selectedPeriodLabel);
+        formData.append('periodStart', sStart);
+        formData.append('periodEnd', sEnd);
         formData.append('invoiceBaseAmount', baseVal);
+        formData.append('gstRate', gstRate);
         formData.append('taxAmount', gstVal);
         formData.append('contractNo', contractNo);
         if (file) formData.append('file', file);
@@ -1109,8 +1140,10 @@
         const headers = {};
         if (token) headers['Authorization'] = 'Bearer ' + token;
 
-        await fetch('/api/vendor/invoice-ledger/invoices', {
-          method: 'POST',
+        const apiUrl = resubmitId ? ('/api/vendor/invoice-ledger/invoices/' + resubmitId) : '/api/vendor/invoice-ledger/invoices';
+        const apiMethod = resubmitId ? 'PUT' : 'POST';
+        await fetch(apiUrl, {
+          method: apiMethod,
           headers,
           body: formData
         });

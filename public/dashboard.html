@@ -996,14 +996,27 @@
     }
 
     // Session and Authorization
+    function handleUnauthorized() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+
     async function initSession() {
       const token = localStorage.getItem('token');
-      if (!token) return;
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
 
       try {
         const res = await fetch('/api/auth/me', {
           headers: { Authorization: 'Bearer ' + token }
         });
+        if (res.status === 401) {
+          handleUnauthorized();
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           if (data && data.user) {
@@ -2592,6 +2605,10 @@
           const res = await fetch('/api/vendor/invoice-ledger/invoices', {
             headers: { Authorization: 'Bearer ' + token }
           });
+          if (res.status === 401) {
+            handleUnauthorized();
+            return;
+          }
           if (res.ok) {
             const list = await res.json();
             if (Array.isArray(list) && list.length > 0) apiInvoices = list;
@@ -2655,11 +2672,11 @@
           actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'accept\')">Accept</button>';
           actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#DC2626;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'reject\')">Reject</button>';
         }
-        if (isAcceptorOrSeci && isAcceptedInv && inv.id) {
+        if (isAcceptorOrSeci && (isAcceptedInv || isRejectedInv) && inv.id) {
           actionBtns += '<button type="button" class="btn-view-details" style="margin-right:4px;" onclick="toggleInvoiceFinanceRow(' + inv.id + ')">Finance / Movement</button>';
         }
         if (role === 'vendor' && isRejectedInv) {
-          actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#4937C7;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="window.location.href=\'/add-invoice\'">Re-submit</button>';
+          actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#4937C7;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="window.location.href=\'/add-invoice?resubmitId=' + inv.id + '\'">Re-submit</button>';
         }
         const rejNote = isRejectedInv && inv.rejectionRemarks ? '<div style="font-size:10.5px;color:#DC2626;margin-top:2px;">Remarks: ' + escapeHtml(inv.rejectionRemarks) + '</div>' : '';
 
@@ -2681,6 +2698,9 @@
           '</td>' +
         '</tr>';
 
+        const isVendorReadOnly = (role === 'vendor');
+        const roAttr = isVendorReadOnly ? ' readonly disabled' : '';
+        const roBg = isVendorReadOnly ? 'background:#F1F5F9;color:#475569;cursor:not-allowed;' : '';
         const retentionSettlementHtml = (retVal > 0) ? (
           inv.retentionSettled ? (
             '<div style="margin-top:14px;padding:12px 14px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:6px;font-size:12px;">' +
@@ -2694,37 +2714,37 @@
             '<div style="margin-top:14px;padding:12px 14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;">' +
               '<div style="font-weight:800;font-size:12.5px;color:#92400E;margin-bottom:8px;">Retention Settlement Form (Retention Held: ' + formatINR(retVal) + ')</div>' +
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12px;">' +
-                '<label>Settled Amount<input type="number" step="0.01" id="ret_amt_' + inv.id + '" value="' + retVal + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                '<label>Settlement Date<input type="date" id="ret_date_' + inv.id + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                '<label>Settlement UTR / Ref<input type="text" id="ret_utr_' + inv.id + '" placeholder="UTR / Reference No." style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                '<label>Settlement Remarks<input type="text" id="ret_rem_' + inv.id + '" placeholder="Remarks" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                '<label>Settled Amount<input type="number" step="0.01" id="ret_amt_' + inv.id + '" value="' + retVal + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                '<label>Settlement Date<input type="date" id="ret_date_' + inv.id + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                '<label>Settlement UTR / Ref<input type="text" id="ret_utr_' + inv.id + '" placeholder="UTR / Reference No."' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                '<label>Settlement Remarks<input type="text" id="ret_rem_' + inv.id + '" placeholder="Remarks"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
               '</div>' +
-              '<button type="button" style="margin-top:10px;padding:6px 14px;background:#B45309;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="settleInvoiceRetention(' + inv.id + ')">Settle Retention</button>' +
+              (isVendorReadOnly ? '' : '<button type="button" style="margin-top:10px;padding:6px 14px;background:#B45309;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="settleInvoiceRetention(' + inv.id + ')">Settle Retention</button>') +
             '</div>'
           )
         ) : '';
 
-        const finRow = (isAcceptorOrSeci && isAcceptedInv && inv.id) ? (
+        const finRow = (isAcceptorOrSeci && (isAcceptedInv || isRejectedInv) && inv.id) ? (
           '<tr id="invFinRow_' + inv.id + '" style="display:none;background:#F8FAFC;">' +
             '<td colspan="12" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
               '<div style="display:grid;grid-template-columns:1fr;gap:20px;">' +
                 '<div>' +
-                  '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">Finance &amp; Payment Details</div>' +
+                  '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">Finance &amp; Payment Details' + (isVendorReadOnly ? ' <span style="font-size:11px;font-weight:600;color:#64748B;">(Read-only for Vendor)</span>' : '') + '</div>' +
                   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12px;">' +
-                    '<label>Contract Amount (Base)<input type="number" step="0.01" id="fin_base_' + inv.id + '" value="' + (inv.contractAmount || base || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>GST Paid<input type="number" step="0.01" id="fin_gstPaid_' + inv.id + '" value="' + gstPaid + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>IT TDS Deducted<input type="number" step="0.01" id="fin_itTds_' + inv.id + '" value="' + itTds + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>GST TDS Deducted<input type="number" step="0.01" id="fin_gstTds_' + inv.id + '" value="' + gstTds + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Total Amount<input type="number" step="0.01" id="fin_tot_' + inv.id + '" value="' + (inv.amount || tot || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Deduction<input type="number" step="0.01" id="fin_ded_' + inv.id + '" value="' + (inv.deduction || 0) + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label style="grid-column:span 2;">Deduction Remarks<input type="text" id="fin_dedRem_' + inv.id + '" value="' + escapeHtml(inv.deductionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + retVal + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Retention Remarks<input type="text" id="fin_retRem_' + inv.id + '" value="' + escapeHtml(inv.retentionRemarks || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Payment UTR<input type="text" id="fin_utr_' + inv.id + '" value="' + escapeHtml(inv.paymentUtr || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label>Payment Date<input type="date" id="fin_payDate_' + inv.id + '" value="' + (inv.paymentDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
-                    '<label style="grid-column:span 2;">Invoice Approved Date<input type="date" id="fin_appDate_' + inv.id + '" value="' + (inv.invoiceApprovedDate || '') + '" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;"></label>' +
+                    '<label>Invoice Amount (Base)<input type="number" step="0.01" id="fin_base_' + inv.id + '" value="' + (inv.contractAmount || base || 0) + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>GST Paid<input type="number" step="0.01" id="fin_gstPaid_' + inv.id + '" value="' + gstPaid + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>IT TDS Deducted<input type="number" step="0.01" id="fin_itTds_' + inv.id + '" value="' + itTds + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>GST TDS Deducted<input type="number" step="0.01" id="fin_gstTds_' + inv.id + '" value="' + gstTds + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Total Amount<input type="number" step="0.01" id="fin_tot_' + inv.id + '" value="' + (inv.amount || tot || 0) + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Deduction<input type="number" step="0.01" id="fin_ded_' + inv.id + '" value="' + (inv.deduction || 0) + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label style="grid-column:span 2;">Deduction Remarks<input type="text" id="fin_dedRem_' + inv.id + '" value="' + escapeHtml(inv.deductionRemarks || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + retVal + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Retention Remarks<input type="text" id="fin_retRem_' + inv.id + '" value="' + escapeHtml(inv.retentionRemarks || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Payment UTR<input type="text" id="fin_utr_' + inv.id + '" value="' + escapeHtml(inv.paymentUtr || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Payment Date<input type="date" id="fin_payDate_' + inv.id + '" value="' + (inv.paymentDate || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label style="grid-column:span 2;">Invoice Approved Date<input type="date" id="fin_appDate_' + inv.id + '" value="' + (inv.invoiceApprovedDate || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                   '</div>' +
-                  '<button type="button" style="margin-top:10px;padding:6px 14px;background:#4937C7;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="saveInvoiceFinance(' + inv.id + ')">Save Finance Details</button>' +
+                  (isVendorReadOnly ? '' : '<button type="button" style="margin-top:10px;padding:6px 14px;background:#4937C7;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;" onclick="saveInvoiceFinance(' + inv.id + ')">Save Finance Details</button>') +
                   retentionSettlementHtml +
                 '</div>' +
                 '<div>' +
@@ -2758,6 +2778,10 @@
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
         body: JSON.stringify({ decision, remarks: remarks.trim() })
       });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       if (res.ok) {
         await loadInvoicesData();
       } else {
@@ -2811,7 +2835,15 @@
                     const badge = latest ? ('<span class="imt-latest">LATEST</span>') : '';
                     const detailsId = 'mv_' + id + '_' + idx;
                     const fromTo = (m.fromStatus || m.toStatus) ? '<span class="imt-detail-k">Status:</span><span class="imt-detail-v">' + escapeHtml(String(m.fromStatus || '—')) + ' → ' + escapeHtml(String(m.toStatus || '—')) + '</span>' : '';
-                    const meta = m.metadata && Object.keys(m.metadata).length ? '<div class="imt-detail-row"><span class="imt-detail-k">Details:</span><span class="imt-detail-v">' + escapeHtml(JSON.stringify(m.metadata)) + '</span></div>' : '';
+                    let meta = '';
+                    if (m.metadata && Object.keys(m.metadata).length) {
+                      const md = m.metadata;
+                      const fileAnchor = md.fileUrl ? ('<a href="' + escapeHtml(md.fileUrl) + '" target="_blank" style="color:#047857;font-weight:700;text-decoration:underline;">' + escapeHtml(md.fileName || 'View e-Bill PDF') + '</a>') : '';
+                      const pairs = Object.keys(md).filter(k => k !== 'fileUrl' && md[k] !== null && md[k] !== undefined && md[k] !== '').map(k => {
+                        return '<div><strong>' + escapeHtml(k) + ':</strong> ' + escapeHtml(String(md[k])) + '</div>';
+                      }).join('');
+                      meta = '<div class="imt-detail-row"><span class="imt-detail-k">Details:</span><span class="imt-detail-v">' + pairs + (fileAnchor ? '<div><strong>e-Bill File:</strong> ' + fileAnchor + '</div>' : '') + '</span></div>';
+                    }
                     return '<div class="imt-item' + latest + '">' +
                       '<div class="imt-rail">' +
                         '<span class="imt-dot imt-dot--' + type + '"></span>' +
@@ -2902,6 +2934,19 @@
       } else {
         const err = await res.json().catch(() => ({}));
         alert(err.error || 'Failed to settle retention');
+      }
+    }
+
+    function recalcInvoiceFinanceTotal(id) {
+      const base = parseFloat(document.getElementById('fin_base_' + id)?.value) || 0;
+      const gstPaid = parseFloat(document.getElementById('fin_gstPaid_' + id)?.value) || 0;
+      const itTds = parseFloat(document.getElementById('fin_itTds_' + id)?.value) || 0;
+      const gstTds = parseFloat(document.getElementById('fin_gstTds_' + id)?.value) || 0;
+      const ded = parseFloat(document.getElementById('fin_ded_' + id)?.value) || 0;
+      const totEl = document.getElementById('fin_tot_' + id);
+      if (totEl) {
+        const netTotal = Math.max(0, base + gstPaid - itTds - gstTds - ded);
+        totEl.value = netTotal.toFixed(2);
       }
     }
 
