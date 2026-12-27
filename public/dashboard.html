@@ -1143,12 +1143,12 @@
       if (btn) btn.textContent = isOpen ? 'Revisions ▼' : 'Revisions ▲';
     }
 
-    function downloadRevisionSheetExcel(contractId, type, deliverables, requiredKeys, statusMap) {
+    async function downloadRevisionSheetExcel(contractId, type, deliverables, selectedYear) {
       const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const st = (typeof dashCompState !== 'undefined' && dashCompState[contractId]) || {};
-      const mNum = Number(st.selectedMonth || (new Date().getMonth() + 1));
-      const mName = monthNames[(mNum - 1 + 12) % 12] || 'Jan';
-      const yVal = st.selectedYear || new Date().getFullYear();
+      const st = (type === 'hrir'
+        ? (typeof dashHrIrState !== 'undefined' && dashHrIrState[contractId])
+        : (typeof dashCompState !== 'undefined' && dashCompState[contractId])) || {};
+      const yVal = selectedYear || st.selectedYear || new Date().getFullYear();
 
       function fmtDate(d) {
         if (!d) return '';
@@ -1160,12 +1160,41 @@
         return day + '-' + mon + '-' + yr;
       }
 
+      let yearlySubs = [];
+      try {
+        const token = localStorage.getItem('token');
+        const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+        const isVendorRole = sessionUser && sessionUser.role === 'vendor';
+        const url = isVendorRole
+          ? '/api/admin/compliance/submissions/vendor?contractId=' + contractId + '&year=' + yVal + '&type=' + encodeURIComponent(type)
+          : '/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + yVal + '&type=' + encodeURIComponent(type);
+        const res = await fetch(url, { headers });
+        if (res.ok) {
+          yearlySubs = await res.json();
+        }
+      } catch (e) {}
+
+      if (!Array.isArray(yearlySubs) || yearlySubs.length === 0) {
+        alert('No submission records found for year ' + yVal + '.');
+        return;
+      }
+
+      const delivMap = {};
+      (deliverables || []).forEach(function(item, idx) {
+        delivMap[String(item.sno || (idx + 1))] = item;
+      });
+
+      yearlySubs.sort(function(a, b) {
+        const mDiff = (Number(a.month) || 0) - (Number(b.month) || 0);
+        if (mDiff !== 0) return mDiff;
+        return (Number(a.sno) || 0) - (Number(b.sno) || 0);
+      });
+
       const rowsData = [];
       let maxRev = 0;
-      deliverables.forEach(function(item, idx) {
-        const sno = String(item.sno || (idx + 1));
-        if (!requiredKeys.includes(sno)) return;
-        const acc = statusMap[sno] || {};
+      yearlySubs.forEach(function(acc) {
+        const sno = String(acc.sno || '');
+        const item = delivMap[sno] || { docName: 'Document ' + sno, docNumber: '' };
         let hist = [];
         if (acc.revisionHistory) {
           try {
@@ -1193,12 +1222,15 @@
 
       rowsData.forEach(function(entry, i) {
         const { item, acc, hist } = entry;
-        const rawStatus = String(acc.status || 'accepted').toLowerCase();
+        const mNum = Number(acc.month || 1);
+        const mName = monthNames[(mNum - 1 + 12) % 12] || 'Jan';
+        const rowYear = acc.year || yVal;
+        const rawStatus = String(acc.status || 'pending').toLowerCase();
         const statusLabel = rawStatus === 'accepted' ? 'Approved' : (rawStatus === 'rejected' ? 'Rejected' : 'Pending');
         const row = [
           i + 1,
           '"' + mName + '"',
-          yVal,
+          rowYear,
           '"' + String(item.docName || '').replace(/"/g, '""') + '"',
           '"' + String(item.docNumber || '').replace(/"/g, '""') + '"',
           '"' + statusLabel + '"'
@@ -1220,7 +1252,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'Revision_Sheet_' + type + '_Contract_' + contractId + '_' + mName + '_' + yVal + '.csv';
+      a.download = 'Revision_Sheet_' + type + '_Contract_' + contractId + '_Year_' + yVal + '.csv';
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2736,7 +2768,7 @@
                     '<label>Total Amount<input type="number" step="0.01" id="fin_tot_' + inv.id + '" value="' + (inv.amount || tot || 0) + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                     '<label>Deduction<input type="number" step="0.01" id="fin_ded_' + inv.id + '" value="' + (inv.deduction || 0) + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                     '<label style="grid-column:span 2;">Deduction Remarks<input type="text" id="fin_dedRem_' + inv.id + '" value="' + escapeHtml(inv.deductionRemarks || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
-                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + retVal + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
+                    '<label>Retention<input type="number" step="0.01" id="fin_ret_' + inv.id + '" value="' + retVal + '"' + roAttr + ' oninput="recalcInvoiceFinanceTotal(' + inv.id + ')" style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                     '<label>Retention Remarks<input type="text" id="fin_retRem_' + inv.id + '" value="' + escapeHtml(inv.retentionRemarks || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                     '<label>Payment UTR<input type="text" id="fin_utr_' + inv.id + '" value="' + escapeHtml(inv.paymentUtr || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
                     '<label>Payment Date<input type="date" id="fin_payDate_' + inv.id + '" value="' + (inv.paymentDate || '') + '"' + roAttr + ' style="width:100%;padding:5px;border:1px solid #CBD5E1;border-radius:4px;' + roBg + '"></label>' +
@@ -2941,9 +2973,11 @@
       const itTds = parseFloat(document.getElementById('fin_itTds_' + id)?.value) || 0;
       const gstTds = parseFloat(document.getElementById('fin_gstTds_' + id)?.value) || 0;
       const ded = parseFloat(document.getElementById('fin_ded_' + id)?.value) || 0;
+      const ret = parseFloat(document.getElementById('fin_ret_' + id)?.value) || 0;
       const totEl = document.getElementById('fin_tot_' + id);
       if (totEl) {
-        const netTotal = Math.max(0, base + gstPaid - itTds - gstTds - ded);
+        const totalDeductions = itTds + gstTds + ded + ret;
+        const netTotal = Math.max(0, base + gstPaid - totalDeductions);
         totEl.value = netTotal.toFixed(2);
       }
     }
@@ -3603,24 +3637,21 @@
 
       updateDashSummary(contractId);
 
-      // Show Download Revision Sheet (Excel) button when all mandatory files for this month are approved
+      // Show Yearly Download Revision Sheet (Excel) button for all roles
       const revBtnId = 'dash_revSheetBtn_' + contractId;
       let revBtn = document.getElementById(revBtnId);
-      const allApproved = requiredKeys.length > 0 && requiredKeys.every(k => submissionStatusMap[k] && submissionStatusMap[k].status === 'accepted');
-      if (allApproved) {
-        if (!revBtn && tbody.parentElement && tbody.parentElement.parentElement) {
-          revBtn = document.createElement('button');
-          revBtn.id = revBtnId;
-          revBtn.type = 'button';
-          revBtn.className = 'btn-primary-action';
-          revBtn.style.cssText = 'margin: 12px 0; background: #047857;';
-          revBtn.textContent = 'Download Revision Sheet (Excel)';
-          revBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'technical', deliverables, requiredKeys, submissionStatusMap); };
-          tbody.parentElement.parentElement.insertAdjacentElement('afterend', revBtn);
-        }
-        if (revBtn) revBtn.style.display = 'inline-flex';
-      } else if (revBtn) {
-        revBtn.style.display = 'none';
+      if (!revBtn && tbody.parentElement && tbody.parentElement.parentElement) {
+        revBtn = document.createElement('button');
+        revBtn.id = revBtnId;
+        revBtn.type = 'button';
+        revBtn.className = 'btn-primary-action';
+        revBtn.style.cssText = 'margin: 12px 0; background: #047857;';
+        revBtn.textContent = 'Download Yearly Revision Sheet (Excel)';
+        tbody.parentElement.parentElement.insertAdjacentElement('afterend', revBtn);
+      }
+      if (revBtn) {
+        revBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'technical', deliverables, state.selectedYear); };
+        revBtn.style.display = 'inline-flex';
       }
     }
 
@@ -3650,26 +3681,6 @@
       const checkboxes = document.querySelectorAll('.dash_check_' + contractId);
       checkboxes.forEach(function(cb) { cb.checked = checked; });
       updateDashSummary(contractId);
-
-      // Show Download Revision Sheet (Excel) button when all mandatory files for this month are approved
-      const revBtnId = 'dash_revSheetBtn_' + contractId;
-      let revBtn = document.getElementById(revBtnId);
-      const allApproved = requiredKeys.length > 0 && requiredKeys.every(k => submissionStatusMap[k] && submissionStatusMap[k].status === 'accepted');
-      if (allApproved) {
-        if (!revBtn && tbody.parentElement && tbody.parentElement.parentElement) {
-          revBtn = document.createElement('button');
-          revBtn.id = revBtnId;
-          revBtn.type = 'button';
-          revBtn.className = 'btn-primary-action';
-          revBtn.style.cssText = 'margin: 12px 0; background: #047857;';
-          revBtn.textContent = 'Download Revision Sheet (Excel)';
-          revBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'technical', deliverables, requiredKeys, submissionStatusMap); };
-          tbody.parentElement.parentElement.insertAdjacentElement('afterend', revBtn);
-        }
-        if (revBtn) revBtn.style.display = 'inline-flex';
-      } else if (revBtn) {
-        revBtn.style.display = 'none';
-      }
     }
 
     async function saveDashMonthlyRequirement(contractId) {
@@ -4160,6 +4171,22 @@
       }).join('');
 
       updateDashHrIrSummary(contractId);
+
+      const hrRevBtnId = 'dash_hrir_revSheetBtn_' + contractId;
+      let hrRevBtn = document.getElementById(hrRevBtnId);
+      if (!hrRevBtn && tbody.parentElement && tbody.parentElement.parentElement) {
+        hrRevBtn = document.createElement('button');
+        hrRevBtn.id = hrRevBtnId;
+        hrRevBtn.type = 'button';
+        hrRevBtn.className = 'btn-primary-action';
+        hrRevBtn.style.cssText = 'margin: 12px 0; background: #047857;';
+        hrRevBtn.textContent = 'Download Yearly Revision Sheet (Excel)';
+        tbody.parentElement.parentElement.insertAdjacentElement('afterend', hrRevBtn);
+      }
+      if (hrRevBtn) {
+        hrRevBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'hrir', deliverables, year); };
+        hrRevBtn.style.display = 'inline-flex';
+      }
     }
 
     function updateDashHrIrSummary(contractId) {
@@ -4188,6 +4215,22 @@
       const checkboxes = document.querySelectorAll('.dash_hrir_check_' + contractId);
       checkboxes.forEach(function(cb) { cb.checked = checked; });
       updateDashHrIrSummary(contractId);
+
+      const hrRevBtnId = 'dash_hrir_revSheetBtn_' + contractId;
+      let hrRevBtn = document.getElementById(hrRevBtnId);
+      if (!hrRevBtn && tbody.parentElement && tbody.parentElement.parentElement) {
+        hrRevBtn = document.createElement('button');
+        hrRevBtn.id = hrRevBtnId;
+        hrRevBtn.type = 'button';
+        hrRevBtn.className = 'btn-primary-action';
+        hrRevBtn.style.cssText = 'margin: 12px 0; background: #047857;';
+        hrRevBtn.textContent = 'Download Yearly Revision Sheet (Excel)';
+        tbody.parentElement.parentElement.insertAdjacentElement('afterend', hrRevBtn);
+      }
+      if (hrRevBtn) {
+        hrRevBtn.onclick = function() { downloadRevisionSheetExcel(contractId, 'hrir', deliverables, year); };
+        hrRevBtn.style.display = 'inline-flex';
+      }
     }
 
     async function saveDashHrIrMonthlyRequirement(contractId) {
