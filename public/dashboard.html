@@ -656,18 +656,19 @@
             #invoicesTable { width: 100%; border-collapse: collapse; font-size: 11.5px; }
             #invoicesTable th, #invoicesTable td { padding: 10px 7px !important; }
             #invoicesTable th { font-size: 10px !important; white-space: nowrap; }
-            #invoicesTable td:nth-child(5),
             #invoicesTable td:nth-child(6),
             #invoicesTable td:nth-child(7),
             #invoicesTable td:nth-child(8),
             #invoicesTable td:nth-child(9),
-            #invoicesTable td:nth-child(10) { white-space: nowrap; font-size: 11.5px; }
+            #invoicesTable td:nth-child(10),
+            #invoicesTable td:nth-child(11) { white-space: nowrap; font-size: 11.5px; }
           </style>
           <table class="gov-enterprise-table" id="invoicesTable">
             <thead>
               <tr>
                 <th style="width: 38px;">S.No</th>
                 <th>Invoice No</th>
+                <th>Contract No</th>
                 <th>Date</th>
                 <th>Billing Period</th>
                 <th style="text-align: right;">Base</th>
@@ -682,7 +683,7 @@
             </thead>
             <tbody id="invoicesTableBody">
               <tr>
-                <td colspan="12" style="text-align: center; color: #6B7280; padding: 48px;">
+                <td colspan="13" style="text-align: center; color: #6B7280; padding: 48px;">
                   Loading invoice ledger records...
                 </td>
               </tr>
@@ -2593,12 +2594,8 @@
     }
 
     async function loadInvoicesData() {
-      let localInvoices = [];
-      try {
-        localInvoices = JSON.parse(localStorage.getItem('vms_submitted_invoices') || '[]');
-      } catch (e) {}
-
       let apiInvoices = [];
+      let apiLoaded = false;
       const token = localStorage.getItem('token');
       try {
         if (token) {
@@ -2611,30 +2608,22 @@
           }
           if (res.ok) {
             const list = await res.json();
-            if (Array.isArray(list) && list.length > 0) apiInvoices = list;
+            if (Array.isArray(list)) {
+              apiInvoices = list;
+              apiLoaded = true;
+            }
           }
         }
       } catch (e) {}
 
-      const combined = apiInvoices.length > 0 ? [...apiInvoices, ...localInvoices] : [...localInvoices];
-      if (combined.length > 0) {
-        const seen = new Set();
-        const merged = [];
-        combined.forEach(function(inv) {
-          const key = inv.invoiceNo || inv.id;
-          if (!seen.has(key)) {
-            seen.add(key);
-            merged.push(inv);
-          }
-        });
-        DEFAULT_INVOICES.forEach(function(inv) {
-          if (!seen.has(inv.invoiceNo)) {
-            merged.push(inv);
-          }
-        });
-        stateInvoices = merged;
+      if (apiLoaded) {
+        stateInvoices = apiInvoices;
       } else {
-        stateInvoices = [...DEFAULT_INVOICES];
+        let localInvoices = [];
+        try {
+          localInvoices = JSON.parse(localStorage.getItem('vms_submitted_invoices') || '[]');
+        } catch (e) {}
+        stateInvoices = localInvoices.length > 0 ? localInvoices : [...DEFAULT_INVOICES];
       }
       renderInvoicesTable();
     }
@@ -2643,7 +2632,14 @@
       const tbody = document.getElementById('invoicesTableBody');
       if (!tbody) return;
 
-      const list = (stateInvoices && stateInvoices.length > 0) ? stateInvoices : DEFAULT_INVOICES;
+      const list = Array.isArray(stateInvoices) ? stateInvoices : [];
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#6B7280;padding:36px;">No invoices found for your assigned contract.</td></tr>';
+        const badge = document.getElementById('navCountInvoices');
+        if (badge) badge.textContent = '0';
+        updateInvoicesMetricsSummary();
+        return;
+      }
 
       tbody.innerHTML = list.map(function(inv, i) {
         const isApproved = (inv.status || '').indexOf('Approved') !== -1 || (inv.status || '').indexOf('Paid') !== -1;
@@ -2662,13 +2658,14 @@
 
         const role = sessionUser ? sessionUser.role : '';
         const isAcceptorOrSeci = ['acceptor', 'admin', 'hod', 'checker', 'reviewer', 'approver', 'vendor'].includes(role);
+        const canDecideInvoice = ['acceptor', 'admin', 'hod', 'checker', 'reviewer', 'approver'].includes(role);
         const stLower = String(inv.status || 'pending').toLowerCase();
         const isPendingInv = stLower === 'pending' || stLower === 'under review';
         const isRejectedInv = stLower === 'rejected';
         const isAcceptedInv = stLower === 'approved' || stLower === 'paid' || stLower === 'accepted';
 
         let actionBtns = '';
-        if (isAcceptorOrSeci && isPendingInv && inv.id) {
+        if (canDecideInvoice && isPendingInv && inv.id) {
           actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'accept\')">Accept</button>';
           actionBtns += '<button type="button" style="padding:3px 8px;font-size:11px;font-weight:600;background:#DC2626;color:#fff;border:none;border-radius:4px;cursor:pointer;margin-right:4px;" onclick="submitInvoiceDecision(' + inv.id + ', \'reject\')">Reject</button>';
         }
@@ -2683,6 +2680,7 @@
         const mainRow = '<tr class="gov-table-row">' +
           '<td style="font-weight: 700; color: #6B7280; text-align: center;">' + (i + 1) + '</td>' +
           '<td><strong style="font-family: \'JetBrains Mono\', monospace; color: #4937C7;">' + escapeHtml(inv.invoiceNo) + '</strong></td>' +
+          '<td><span style="font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: #334155;">' + escapeHtml(inv.contractNo || '—') + '</span></td>' +
           '<td>' + (inv.invoiceDate || inv.date || '—') + '</td>' +
           '<td>' + escapeHtml(inv.period || inv.selectedPeriod || inv.invoicePeriod || 'Quarterly Window') + '</td>' +
           '<td style="text-align: right; font-weight: 600; font-family: \'JetBrains Mono\', monospace;">' + formatINR(base) + '</td>' +
@@ -2726,7 +2724,7 @@
 
         const finRow = (isAcceptorOrSeci && (isAcceptedInv || isRejectedInv) && inv.id) ? (
           '<tr id="invFinRow_' + inv.id + '" style="display:none;background:#F8FAFC;">' +
-            '<td colspan="12" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
+            '<td colspan="13" style="padding:16px 20px;border-bottom:1.5px solid #CBD5E1;">' +
               '<div style="display:grid;grid-template-columns:1fr;gap:20px;">' +
                 '<div>' +
                   '<div style="font-weight:800;font-size:13px;color:#0F172A;margin-bottom:10px;">Finance &amp; Payment Details' + (isVendorReadOnly ? ' <span style="font-size:11px;font-weight:600;color:#64748B;">(Read-only for Vendor)</span>' : '') + '</div>' +

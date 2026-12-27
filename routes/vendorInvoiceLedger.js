@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { verify_token, isSeciRole, canEditFiles, ACCEPTOR_ROLES } = require('../middleware/auth');
 const { Invoice, InvoiceMovement, PaymentTerm, InvoiceWindow } = require('../models/VendorTabs');
 const VendorContract = require('../models/VendorContract');
+const Contract = require('../models/Contract');
 const { checkAndSetContractComplete } = require('./admin');
 const router = express.Router();
 const upload = multer({
@@ -195,8 +196,16 @@ router.delete('/invoice-windows/:id', vendorOnly, async (req, res) => {
 router.get('/invoices', async (req, res) => {
   try {
     const where = {};
-    if (req.user.role === 'vendor') where.vendorId = req.user.id;
-    else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
+    if (req.user.role === 'vendor') {
+      where.vendorId = req.user.id;
+      const mappings = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+      const contractIds = mappings.map(m => m.contractId);
+      if (contractIds.length === 0) return res.json([]);
+      const assignedContracts = await Contract.findAll({ where: { id: contractIds }, attributes: ['contractNo'] });
+      const contractNos = assignedContracts.map(c => c.contractNo).filter(Boolean);
+      if (contractNos.length === 0) return res.json([]);
+      where.contractNo = contractNos;
+    } else if (!['admin', 'reviewer', 'approver', 'hod', 'checker', 'acceptor'].includes(req.user.role)) return res.status(403).json({ error: 'Access denied' });
 
     const invoices = await Invoice.findAll({ where, order: [['createdAt', 'DESC']] });
     if (req.user.role === 'vendor') return res.json(invoices);
