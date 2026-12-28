@@ -1346,7 +1346,7 @@
           '</td>' +
           '<td>' +
             '<span style="font-family: \'JetBrains Mono\', monospace; font-size: 12px; font-weight: 600; color: #4937C7; background: #E9EEFC; padding: 3px 8px; border-radius: 4px;">' +
-              (sessionUser && sessionUser.role === 'vendor' ? (p.uuid ? p.uuid : p.tenderNo) : (p.tenderNo || 'SECI/C&P/001')) +
+              (p.tenderNo || 'SECI/C&P/001') +
             '</span>' +
           '</td>' +
           '<td>' +
@@ -1436,7 +1436,7 @@
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Tender Reference</span>' +
-                      '<span class="gov-kv-value mono">' + (sessionUser && sessionUser.role === 'vendor' ? (p.uuid ? p.uuid : p.tenderNo) : (p.tenderNo || 'SECI/C&P/OP/11/019/2024-25')) + '</span>' +
+                      '<span class="gov-kv-value mono">' + (p.tenderNo || 'SECI/C&P/OP/11/019/2024-25') + '</span>' +
                     '</div>' +
                     '<div class="gov-kv-row">' +
                       '<span class="gov-kv-label">Project ID</span>' +

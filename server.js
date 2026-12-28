@@ -17,6 +17,7 @@ require('./models/CheckerTabs');
 require('./models/VendorTabs');
 require('./models/Department');
 require('./models/VendorContract');
+require('./models/VendorProject');
 require('./models/ComplianceSubmission');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');

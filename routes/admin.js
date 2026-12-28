@@ -14,6 +14,7 @@ const MonthlyComplianceRequirement = require('../models/MonthlyComplianceRequire
 const ComplianceSubmission = require('../models/ComplianceSubmission');
 const { Department, UserDepartment } = require('../models/Department');
 const VendorContract = require('../models/VendorContract');
+const VendorProject = require('../models/VendorProject');
 const { Invoice } = require('../models/VendorTabs');
 const { verify_token, requireRole, requireAdminPanel, requireFileEdit, canCreateProject, JWT_SECRET } = require('../middleware/auth');
 
@@ -443,16 +444,21 @@ router.get('/projects', flexAuth, async (req, res) => {
     let projects = await Project.findAll({ order: [['createdAt', 'DESC']] });
     
     if (isVendor) {
-      // Filter projects to only those with contracts assigned to this vendor
-      const vendorContracts = await VendorContract.findAll({ where: { vendorId: req.user.id } });
+      // Filter projects to those directly mapped via VendorProject or linked via VendorContract
+      const [vendorProjects, vendorContracts] = await Promise.all([
+        VendorProject.findAll({ where: { vendorId: req.user.id } }),
+        VendorContract.findAll({ where: { vendorId: req.user.id } })
+      ]);
+      const directProjectIds = vendorProjects.map(vp => vp.projectId);
       const contractIds = vendorContracts.map(vc => vc.contractId);
-      if (contractIds.length === 0) {
+      const contracts = contractIds.length > 0 ? await Contract.findAll({ where: { id: contractIds } }) : [];
+      const contractProjectIds = contracts.map(c => c.projectId).filter(Boolean);
+      const allowedProjectIds = [...new Set([...directProjectIds, ...contractProjectIds])];
+      if (allowedProjectIds.length === 0 && contracts.length === 0) {
         return res.json([]);
       }
-      const contracts = await Contract.findAll({ where: { id: contractIds } });
-      const projectIds = [...new Set(contracts.map(c => c.projectId).filter(Boolean))];
       projects = projects.filter(p =>
-        projectIds.includes(p.id) ||
+        allowedProjectIds.includes(p.id) ||
         contracts.some(c => p.tenderNo && ((c.poNo && c.poNo === p.tenderNo) || (c.contractNo && c.contractNo.startsWith(p.tenderNo))))
       );
     }
@@ -768,6 +774,47 @@ router.delete('/vendor-contracts/:id', verify_token, requireAdminPanel, async (r
     if (!mapping) return res.status(404).json({ error: 'Mapping not found' });
     await mapping.destroy();
     res.json({ message: 'Contract unassigned from vendor' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ==================== VENDOR-PROJECT MAPPING ====================
+router.get('/vendor-projects', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const mappings = await VendorProject.findAll({ order: [['assignedAt', 'DESC']] });
+    const users = await User.findAll({ attributes: ['id', 'name', 'email', 'role'] });
+    const projects = await Project.findAll({ attributes: ['id', 'tenderNo', 'stationName'] });
+    const userMap = Object.fromEntries(users.map(u => [u.id, u]));
+    const projectMap = Object.fromEntries(projects.map(p => [p.id, p]));
+    res.json(mappings.map(m => ({
+      id: m.id,
+      vendorId: m.vendorId,
+      projectId: m.projectId,
+      assignedAt: m.assignedAt,
+      vendorName: userMap[m.vendorId] ? userMap[m.vendorId].name : 'Unknown',
+      vendorEmail: userMap[m.vendorId] ? userMap[m.vendorId].email : '',
+      tenderNo: projectMap[m.projectId] ? projectMap[m.projectId].tenderNo : '—',
+      stationName: projectMap[m.projectId] ? projectMap[m.projectId].stationName : 'Unknown'
+    })));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/vendor-projects', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const { vendorId, projectId } = req.body;
+    if (!vendorId || !projectId) return res.status(400).json({ error: 'Vendor and project are required' });
+    const existing = await VendorProject.findOne({ where: { vendorId, projectId } });
+    if (existing) return res.status(409).json({ error: 'This project is already assigned to that vendor' });
+    const mapping = await VendorProject.create({ vendorId, projectId });
+    res.status(201).json({ message: 'Project assigned to vendor', mapping });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete('/vendor-projects/:id', verify_token, requireAdminPanel, async (req, res) => {
+  try {
+    const mapping = await VendorProject.findByPk(req.params.id);
+    if (!mapping) return res.status(404).json({ error: 'Mapping not found' });
+    await mapping.destroy();
+    res.json({ message: 'Project unassigned from vendor' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
