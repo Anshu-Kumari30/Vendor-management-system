@@ -1143,12 +1143,20 @@
       if (btn) btn.textContent = isOpen ? 'Revisions ▼' : 'Revisions ▲';
     }
 
+    async function downloadAllYearsRevisionSheet(contractId, type) {
+      const list = (type === 'hrir') ? (typeof dashHrIrContractsList !== 'undefined' ? dashHrIrContractsList : []) : (typeof dashCompContractsList !== 'undefined' ? dashCompContractsList : []);
+      const c = list.find(x => String(x.id) === String(contractId)) || (typeof stateContracts !== 'undefined' ? stateContracts.find(x => String(x.id) === String(contractId)) : null);
+      const deliverables = (c && c.deliverables) ? c.deliverables : ((c && c.scopeDeliverablesJson) ? (function(){ try { return JSON.parse(c.scopeDeliverablesJson); } catch(_) { return []; } })() : []);
+      await downloadRevisionSheetExcel(contractId, type, deliverables, 'all');
+    }
+
     async function downloadRevisionSheetExcel(contractId, type, deliverables, selectedYear) {
       const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       const st = (type === 'hrir'
         ? (typeof dashHrIrState !== 'undefined' && dashHrIrState[contractId])
         : (typeof dashCompState !== 'undefined' && dashCompState[contractId])) || {};
-      const yVal = selectedYear || st.selectedYear || new Date().getFullYear();
+      const isAllYears = (selectedYear === 'all');
+      const yVal = isAllYears ? 'All_Years' : (selectedYear || st.selectedYear || new Date().getFullYear());
 
       function fmtDate(d) {
         if (!d) return '';
@@ -1165,9 +1173,10 @@
         const token = localStorage.getItem('token');
         const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
         const isVendorRole = sessionUser && sessionUser.role === 'vendor';
+        const yearParam = isAllYears ? '' : ('&year=' + yVal);
         const url = isVendorRole
-          ? '/api/admin/compliance/submissions/vendor?contractId=' + contractId + '&year=' + yVal + '&type=' + encodeURIComponent(type)
-          : '/api/admin/compliance/submissions?contractId=' + contractId + '&year=' + yVal + '&type=' + encodeURIComponent(type);
+          ? '/api/admin/compliance/submissions/vendor?contractId=' + contractId + yearParam + '&type=' + encodeURIComponent(type)
+          : '/api/admin/compliance/submissions?contractId=' + contractId + yearParam + '&type=' + encodeURIComponent(type);
         const res = await fetch(url, { headers });
         if (res.ok) {
           yearlySubs = await res.json();
@@ -1175,7 +1184,7 @@
       } catch (e) {}
 
       if (!Array.isArray(yearlySubs) || yearlySubs.length === 0) {
-        alert('No submission records found for year ' + yVal + '.');
+        alert(isAllYears ? 'No submission records found for this contract.' : ('No submission records found for year ' + yVal + '.'));
         return;
       }
 
@@ -1185,6 +1194,8 @@
       });
 
       yearlySubs.sort(function(a, b) {
+        const yDiff = (Number(a.year) || 0) - (Number(b.year) || 0);
+        if (yDiff !== 0) return yDiff;
         const mDiff = (Number(a.month) || 0) - (Number(b.month) || 0);
         if (mDiff !== 0) return mDiff;
         return (Number(a.sno) || 0) - (Number(b.sno) || 0);
@@ -3456,18 +3467,17 @@
                 '<span class="comp-field-value">' + (c.contractType || '—') + '</span>' +
               '</div>' +
               '<div class="comp-field">' +
-                '<span class="comp-field-label">Document</span>' +
-                '<span class="comp-field-value">' + ((c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile) ? '<span class="comp-doc-link" title="' + (c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile) + '">Scope Sheet: ' + (c.scopeExcelOriginalName || c.scopeExcelFile || c.documentOriginalName || c.documentFile) + '</span>' : '<span class="comp-field-empty">Not Attached</span>') + '</span>' +
-              '</div>' +
-              '<div class="comp-field">' +
                 '<span class="comp-field-label">Tenure</span>' +
                 '<span class="comp-field-value">' + (c.effectiveDate || '—') + ' to ' + (c.endDate || '—') + '</span>' +
               '</div>' +
             '</div>' +
-            '<button type="button" class="btn-view-details ' + (isExpanded ? 'active' : '') + '" onclick="toggleDashContractCompliance(' + c.id + ')">' +
-              '<span>' + (isExpanded ? 'Hide Details' : 'View Details') + '</span>' +
-              '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
-            '</button>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn-primary-action" style="padding:7px 12px;font-size:12px;background:#047857;white-space:nowrap;" onclick="downloadAllYearsRevisionSheet(' + c.id + ', \'technical\')">Revision Sheet (All Years)</button>' +
+              '<button type="button" class="btn-view-details ' + (isExpanded ? 'active' : '') + '" onclick="toggleDashContractCompliance(' + c.id + ')">' +
+                '<span>' + (isExpanded ? 'Hide Details' : 'View Details') + '</span>' +
+                '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
 
           '<div id="dash_comp_body_' + c.id + '" style="display: ' + (isExpanded ? 'block' : 'none') + ';">' +
@@ -4050,18 +4060,17 @@
                 '<span class="comp-field-value">' + (c.contractType || '—') + '</span>' +
               '</div>' +
               '<div class="comp-field">' +
-                '<span class="comp-field-label">Document</span>' +
-                '<span class="comp-field-value">' + docBadge + '</span>' +
-              '</div>' +
-              '<div class="comp-field">' +
                 '<span class="comp-field-label">Tenure</span>' +
                 '<span class="comp-field-value">' + (c.effectiveDate || '—') + ' to ' + (c.endDate || '—') + '</span>' +
               '</div>' +
             '</div>' +
-            '<button type="button" class="btn-view-details ' + (isExpanded ? 'active' : '') + '" onclick="toggleDashContractHrIr(' + c.id + ')">' +
-              '<span>' + (isExpanded ? 'Hide Details' : 'View Details') + '</span>' +
-              '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
-            '</button>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn-primary-action" style="padding:7px 12px;font-size:12px;background:#047857;white-space:nowrap;" onclick="downloadAllYearsRevisionSheet(' + c.id + ', \'hrir\')">Revision Sheet (All Years)</button>' +
+              '<button type="button" class="btn-view-details ' + (isExpanded ? 'active' : '') + '" onclick="toggleDashContractHrIr(' + c.id + ')">' +
+                '<span>' + (isExpanded ? 'Hide Details' : 'View Details') + '</span>' +
+                '<span style="font-size: 10px;">' + (isExpanded ? '▲' : '▼') + '</span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
 
           '<div id="dash_hrir_body_' + c.id + '" style="display: ' + (isExpanded ? 'block' : 'none') + ';">' +
