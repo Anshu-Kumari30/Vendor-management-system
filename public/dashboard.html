@@ -1917,6 +1917,17 @@
       return '₹ ' + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function toggleMilestoneInvoicesRow(rowId, btn) {
+      const el = document.getElementById(rowId);
+      if (!el) return;
+      const isOpen = el.style.display !== 'none';
+      el.style.display = isOpen ? 'none' : 'table-row';
+      if (btn) {
+        const cnt = btn.dataset.count || '0';
+        btn.textContent = isOpen ? ('Invoices (' + cnt + ') ▼') : ('Invoices (' + cnt + ') ▲');
+      }
+    }
+
     function renderContractMilestonesTable(c) {
       let milestones = [];
       if (c && c.contractValueYearWise) {
@@ -1963,12 +1974,20 @@
         }
       }
 
+      const computedYears = computeContractYearsForSummary(c);
+      const targetCNo = String(c.contractNo || '').trim().toLowerCase();
+      const contractInvoices = (Array.isArray(stateInvoices) ? stateInvoices : []).filter(function(inv) {
+        if (!targetCNo) return true;
+        return String(inv.contractNo || '').trim().toLowerCase() === targetCNo;
+      });
+
       let sumPrice = 0;
       let sumGst = 0;
       let sumTotal = 0;
 
       const rowsHtml = milestones.map(function(m, idx) {
         const sno = m.sno || (idx + 1);
+        const yearNo = idx + 1;
         const desc = m.description || ('Contract Milestone ' + sno);
         const yr = m.year || String(sno);
         const p = (m.priceExclGst !== '' && m.priceExclGst !== null && m.priceExclGst !== undefined) ? Number(m.priceExclGst) : 0;
@@ -1980,6 +1999,86 @@
         sumGst += g;
         sumTotal += t;
 
+        const yrObj = computedYears[idx] || { startDate: m.startDate || '', endDate: m.endDate || '' };
+        const yrInvoices = contractInvoices.filter(function(inv) {
+          const pStr = String(inv.selectedPeriod || inv.invoicePeriod || inv.period || '');
+          if (pStr.toLowerCase().indexOf('year ' + yearNo) !== -1) return true;
+          const ps = inv.periodStart || '';
+          if (ps && yrObj.startDate && yrObj.endDate && ps >= yrObj.startDate && ps <= yrObj.endDate) return true;
+          return false;
+        });
+
+        const dropId = 'msInv_' + c.id + '_' + yearNo;
+        let sumInvBase = 0, sumInvGst = 0, sumInvVal = 0, sumItTds = 0, sumGstTds = 0, sumDed = 0, sumRet = 0, sumAllDed = 0, sumNetPaid = 0;
+        const invRowsHtml = yrInvoices.length > 0 ? yrInvoices.map(function(inv) {
+          const base = Number(inv.invoiceBaseAmount || inv.baseAmount || 0);
+          const gstPaid = Number((inv.gstPaid !== undefined && inv.gstPaid !== null) ? inv.gstPaid : (inv.taxAmount || 0));
+          const invVal = Number((base + gstPaid).toFixed(2));
+          const itTds = Number(inv.itTdsDeducted || 0);
+          const gstTds = Number(inv.gstTdsDeducted || 0);
+          const ded = Number(inv.deduction || 0);
+          const ret = Number(inv.retention || 0);
+          const allDed = Number((itTds + gstTds + ded + ret).toFixed(2));
+          const netPaid = Math.max(0, Number((invVal - allDed).toFixed(2)));
+          sumInvBase += base; sumInvGst += gstPaid; sumInvVal += invVal;
+          sumItTds += itTds; sumGstTds += gstTds; sumDed += ded; sumRet += ret;
+          sumAllDed += allDed; sumNetPaid += netPaid;
+
+          const periodLabel = inv.selectedPeriod || inv.invoicePeriod || inv.period || '';
+          const serviceDates = (inv.periodStart && inv.periodEnd) ? (inv.periodStart + ' to ' + inv.periodEnd) : '';
+          const periodTxt = periodLabel || serviceDates || '—';
+          const payUtrTxt = (inv.paymentDate || '—') + (inv.paymentUtr ? ' / ' + inv.paymentUtr : '');
+          const remParts = [inv.deductionRemarks, inv.retentionRemarks, inv.remarks, inv.rejectionRemarks].filter(Boolean);
+          const remTxt = remParts.length ? remParts.join(' | ') : '—';
+
+          return '<tr style="border-bottom:1px solid #E2E8F0;background:#fff;">' +
+            '<td style="padding:7px 10px;font-size:11.5px;color:#334155;">' +
+              '<div style="font-weight:600;color:#1E293B;">' + escapeHtml(periodTxt) + '</div>' +
+              (serviceDates && periodLabel && periodLabel.indexOf(serviceDates) === -1 ? '<div style="font-size:10px;color:#64748B;">' + escapeHtml(serviceDates) + '</div>' : '') +
+            '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:700;color:#B45309;">' + formatINR(ret) + (inv.retentionSettled ? '<div style="font-size:9.5px;color:#047857;">Settled</div>' : '') + '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;">' +
+              '<div style="font-weight:700;color:#0F172A;">' + formatINR(invVal) + '</div>' +
+              '<div style="font-size:10px;color:#64748B;">Base: ' + formatINR(base) + ' + GST: ' + formatINR(gstPaid) + '</div>' +
+            '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;">' +
+              '<div style="font-weight:700;color:#B45309;">' + formatINR(allDed) + '</div>' +
+              '<div style="font-size:10px;color:#64748B;">IT: ' + formatINR(itTds) + ' | GST TDS: ' + formatINR(gstTds) + ' | Ded: ' + formatINR(ded) + ' | Ret: ' + formatINR(ret) + '</div>' +
+            '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:800;color:#047857;">' + formatINR(netPaid) + '</td>' +
+            '<td style="padding:7px 10px;font-size:11.5px;color:#334155;">' + escapeHtml(payUtrTxt) + '</td>' +
+            '<td style="padding:7px 10px;font-size:11.5px;color:#475569;">' + escapeHtml(remTxt) + '</td>' +
+          '</tr>';
+        }).join('') : '<tr><td colspan="7" style="padding:12px;text-align:center;color:#94A3B8;background:#fff;">No invoices submitted for Year ' + yearNo + '.</td></tr>';
+
+        const invDropdownRow = '<tr id="' + dropId + '" style="display:none;background:#F8FAFC;">' +
+          '<td colspan="8" style="padding:12px 16px;border-bottom:2px solid #CBD5E1;">' +
+            '<div style="font-size:12px;font-weight:800;color:#1E293B;margin-bottom:8px;">Year ' + yearNo + ' Invoice Schedule' + (yrObj.startDate ? ' (' + yrObj.startDate + ' to ' + yrObj.endDate + ')' : '') + '</div>' +
+            '<table style="width:100%;border-collapse:collapse;font-size:11.5px;border:1px solid #E2E8F0;border-radius:6px;overflow:hidden;">' +
+              '<thead><tr style="background:#F1F5F9;text-align:left;font-size:10px;text-transform:uppercase;color:#475569;border-bottom:1px solid #CBD5E1;">' +
+                '<th style="padding:7px 10px;">Billing Period</th>' +
+                '<th style="padding:7px 10px;text-align:right;">Retention</th>' +
+                '<th style="padding:7px 10px;text-align:right;">Invoice Value</th>' +
+                '<th style="padding:7px 10px;text-align:right;">Deductions (All)</th>' +
+                '<th style="padding:7px 10px;text-align:right;">Total Amount Paid</th>' +
+                '<th style="padding:7px 10px;">Payment Date / UTR</th>' +
+                '<th style="padding:7px 10px;">Remarks</th>' +
+              '</tr></thead>' +
+              '<tbody>' + invRowsHtml + '</tbody>' +
+              (yrInvoices.length > 0 ? (
+                '<tfoot><tr style="background:#EEF2FF;border-top:2px solid #CBD5E1;font-weight:800;font-size:11px;">' +
+                  '<td style="padding:8px 10px;color:#1E293B;">YEAR ' + yearNo + ' TOTAL (' + yrInvoices.length + ' Invoices)</td>' +
+                  '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#B45309;">' + formatINR(sumRet) + '</td>' +
+                  '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#0F172A;">' + formatINR(sumInvVal) + '<div style="font-size:9.5px;font-weight:600;color:#64748B;">Base: ' + formatINR(sumInvBase) + ' + GST: ' + formatINR(sumInvGst) + '</div></td>' +
+                  '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#B45309;">' + formatINR(sumAllDed) + '<div style="font-size:9.5px;font-weight:600;color:#64748B;">IT: ' + formatINR(sumItTds) + ' | GST TDS: ' + formatINR(sumGstTds) + ' | Ded: ' + formatINR(sumDed) + ' | Ret: ' + formatINR(sumRet) + '</div></td>' +
+                  '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#047857;">' + formatINR(sumNetPaid) + '</td>' +
+                  '<td colspan="2" style="padding:8px 10px;"></td>' +
+                '</tr></tfoot>'
+              ) : '') +
+            '</table>' +
+          '</td>' +
+        '</tr>';
+
         return '<tr style="border-bottom: 1px solid #F1F5F9;">' +
           '<td style="padding: 10px 8px; text-align: center; font-weight: 700; color: #475569;">' + sno + '</td>' +
           '<td style="padding: 10px 12px; color: #1E293B; font-weight: 600;">' + escapeHtml(desc) + '</td>' +
@@ -1988,7 +2087,8 @@
           '<td style="padding: 10px 8px; text-align: center; color: #64748B; font-weight: 600;">' + gstP + '%</td>' +
           '<td style="padding: 10px 12px; text-align: right; font-family: \'JetBrains Mono\', monospace; font-weight: 600; color: #4937C7;">' + (g > 0 ? formatINR(g) : '—') + '</td>' +
           '<td style="padding: 10px 12px; text-align: right; font-family: \'JetBrains Mono\', monospace; font-weight: 700; color: #0F172A;">' + (t > 0 ? formatINR(t) : '—') + '</td>' +
-        '</tr>';
+          '<td style="padding: 10px 8px; text-align: center;"><button type="button" data-count="' + yrInvoices.length + '" class="btn-secondary" style="padding:4px 9px;font-size:11px;white-space:nowrap;" onclick="toggleMilestoneInvoicesRow(\'' + dropId + '\', this)">Invoices (' + yrInvoices.length + ') ▼</button></td>' +
+        '</tr>' + invDropdownRow;
       }).join('');
 
       const totalYearsLabel = String(milestones.length).padStart(2, '0');
@@ -2013,6 +2113,7 @@
                 '<th style="padding: 9px 8px; width: 70px; text-align: center;">GST %</th>' +
                 '<th style="padding: 9px 12px; width: 160px; text-align: right;">Total Value of<br><span style="font-size: 9.5px; text-transform: none; color: #64748B; font-weight: 500;">Applicable GST</span></th>' +
                 '<th style="padding: 9px 12px; width: 190px; text-align: right;">Total Contract Price<br><span style="font-size: 9.5px; text-transform: none; color: #64748B; font-weight: 500;">Including GST</span></th>' +
+                '<th style="padding: 9px 10px; width: 120px; text-align: center;">Invoices</th>' +
               '</tr>' +
             '</thead>' +
             '<tbody>' +
@@ -2033,6 +2134,7 @@
                 '<td style="padding: 11px 12px; text-align: right; font-family: \'JetBrains Mono\', monospace; font-size: 12.5px; color: #0F172A;">' +
                   (sumTotal > 0 ? formatINR(sumTotal) : '—') +
                 '</td>' +
+                '<td style="padding: 11px 8px;"></td>' +
               '</tr>' +
             '</tfoot>' +
           '</table>' +
@@ -2658,6 +2760,9 @@
         stateInvoices = localInvoices.length > 0 ? localInvoices : [...DEFAULT_INVOICES];
       }
       renderInvoicesTable();
+      if (typeof filterContractsTable === 'function' && Array.isArray(stateContracts) && stateContracts.length > 0) {
+        filterContractsTable();
+      }
     }
 
     function renderInvoicesTable() {
@@ -2793,6 +2898,66 @@
       if (badge) badge.textContent = list.length;
 
       updateInvoicesMetricsSummary();
+    }
+
+    function computeContractYearsForSummary(c) {
+      const sStr = (c && c.effectiveDate) ? c.effectiveDate : '2025-01-01';
+      const eStr = (c && c.endDate) ? c.endDate : '2026-12-31';
+      const s = new Date(sStr);
+      const e = new Date(eStr);
+      if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) return [];
+
+      function addDaysLocal(dt, days) {
+        const res = new Date(dt.getTime());
+        res.setDate(res.getDate() + days);
+        return res;
+      }
+      function isLeapLocal(y) {
+        return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+      }
+      function fmtYMD(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+      function yearEndLocal(startDt) {
+        const cand = addDaysLocal(startDt, 365);
+        let crossed = false;
+        for (let y = startDt.getFullYear(); y <= cand.getFullYear(); y++) {
+          if (isLeapLocal(y)) {
+            const feb29 = new Date(y, 1, 29);
+            if (feb29 > startDt && feb29 <= cand) { crossed = true; break; }
+          }
+        }
+        return addDaysLocal(startDt, crossed ? 366 : 365);
+      }
+
+      let milestones = [];
+      if (c && c.contractValueYearWise) {
+        try {
+          milestones = typeof c.contractValueYearWise === 'string' ? JSON.parse(c.contractValueYearWise) : c.contractValueYearWise;
+        } catch (_) { milestones = []; }
+      }
+
+      const years = [];
+      let pStart = new Date(s.getTime());
+      let idx = 1;
+      while (pStart <= e && idx <= 25) {
+        const rawEnd = yearEndLocal(pStart);
+        const pEnd = rawEnd > e ? new Date(e.getTime()) : rawEnd;
+        const ms = Array.isArray(milestones) ? (milestones[idx - 1] || {}) : {};
+        years.push({
+          yearNo: idx,
+          label: 'Year ' + idx + ' Covered',
+          startDate: ms.startDate || fmtYMD(pStart),
+          endDate: ms.endDate || fmtYMD(pEnd),
+          milestoneValue: Number(ms.totalPriceInclGst || ms.priceExclGst || 0)
+        });
+        idx++;
+        pStart = addDaysLocal(pEnd, 1);
+      }
+      return years;
     }
 
     async function submitInvoiceDecision(id, decision) {
