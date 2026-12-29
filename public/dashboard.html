@@ -1179,6 +1179,13 @@
       const st = (type === 'hrir'
         ? (typeof dashHrIrState !== 'undefined' && dashHrIrState[contractId])
         : (typeof dashCompState !== 'undefined' && dashCompState[contractId])) || {};
+      const cList = (type === 'hrir')
+        ? (typeof dashHrIrContractsList !== 'undefined' ? dashHrIrContractsList : [])
+        : (typeof dashCompContractsList !== 'undefined' ? dashCompContractsList : []);
+      const cObj = (st && st.contract) || cList.find(x => String(x.id) === String(contractId)) || (typeof stateContracts !== 'undefined' ? stateContracts.find(x => String(x.id) === String(contractId)) : null) || {};
+      const contractNoVal = cObj.contractNo || '';
+      const projectNameVal = cObj.projectName || '';
+      const tenureVal = (cObj.effectiveDate || cObj.endDate) ? ((cObj.effectiveDate || '—') + ' to ' + (cObj.endDate || '—')) : '';
       const isAllYears = (selectedYear === 'all');
       const yVal = isAllYears ? 'All_Years' : (selectedYear || st.selectedYear || new Date().getFullYear());
 
@@ -1247,7 +1254,7 @@
         rowsData.push({ sno, item, acc, hist });
       });
 
-      const headers = ['Sl.No.', 'Month', 'Year', 'Document Name as per CA', 'Document Number', 'Status'];
+      const headers = ['Sl.No.', 'Contract No', 'Project Name', 'Tenure', 'Month', 'Year', 'Document Name as per CA', 'Document Number', 'Status'];
       for (let r = 0; r <= maxRev; r++) {
         headers.push('R' + r + ' - Submission Date');
         headers.push('R' + r + ' - SECI Reviewed Date');
@@ -1264,6 +1271,9 @@
         const statusLabel = rawStatus === 'accepted' ? 'Approved' : (rawStatus === 'rejected' ? 'Rejected' : 'Pending');
         const row = [
           i + 1,
+          '"' + String(contractNoVal).replace(/"/g, '""') + '"',
+          '"' + String(projectNameVal).replace(/"/g, '""') + '"',
+          '"' + String(tenureVal).replace(/"/g, '""') + '"',
           '"' + mName + '"',
           rowYear,
           '"' + String(item.docName || '').replace(/"/g, '""') + '"',
@@ -2063,7 +2073,10 @@
         const yrObj = computedYears[idx] || { startDate: m.startDate || '', endDate: m.endDate || '' };
         const yrInvoices = contractInvoices.filter(function(inv) {
           const pStr = String(inv.selectedPeriod || inv.invoicePeriod || inv.period || '');
-          if (pStr.toLowerCase().indexOf('year ' + yearNo) !== -1) return true;
+          const yMatch = pStr.match(/\byear\s+(\d+)\b/i);
+          if (yMatch) {
+            return Number(yMatch[1]) === yearNo;
+          }
           const ps = inv.periodStart || '';
           if (ps && yrObj.startDate && yrObj.endDate && ps >= yrObj.startDate && ps <= yrObj.endDate) return true;
           return false;
