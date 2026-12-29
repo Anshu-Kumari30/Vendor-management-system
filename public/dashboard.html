@@ -512,7 +512,11 @@
             <h1 id="invoicesModuleHeader">Invoice Ledger &amp; Payment Tracking</h1>
             <p id="invoicesModuleSub">End-to-end invoice submission, GST reconciliation, and verified departmental disbursements.</p>
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button type="button" id="btnDownloadInvoicesExcel" class="btn-primary-action" style="background: #047857;" onclick="downloadInvoicesExcel()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Download Excel</span>
+            </button>
             <button type="button" id="btnAddInvoiceHeader" class="btn-primary-action" onclick="window.location.href='/add-invoice'">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
               <span>Add Invoice</span>
@@ -647,6 +651,26 @@
                 </div>
               </form>
             </div>
+          </div>
+        </div>
+
+        <!-- Filter Bar for Invoice Ledger -->
+        <div class="gov-filter-bar" id="invoiceFilterBar">
+          <div class="gov-filter-left" style="flex-wrap: wrap; gap: 10px;">
+            <div class="gov-search-wrap" style="min-width: 220px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="invoiceContractSearchInput" class="gov-search-input" placeholder="Search Contract No..." oninput="filterInvoicesTable()">
+            </div>
+            <div class="gov-search-wrap" style="min-width: 210px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="invoiceNoSearchInput" class="gov-search-input" placeholder="Search Invoice No..." oninput="filterInvoicesTable()">
+            </div>
+            <select id="invoiceYearFilter" class="gov-select-filter" onchange="filterInvoicesTable()">
+              <option value="">All Contract Years</option>
+            </select>
+          </div>
+          <div style="font-size: 13px; color: #6B7280; font-weight: 600;" id="invoicesRecordCount">
+            Showing 0 invoices
           </div>
         </div>
 
@@ -1900,6 +1924,7 @@
       });
 
       renderContractsTable(filtered);
+      if (typeof populateInvoiceYearFilter === 'function') populateInvoiceYearFilter();
     }
 
     function filterContractsForProject(projectName) {
@@ -2822,21 +2847,180 @@
         } catch (e) {}
         stateInvoices = localInvoices.length > 0 ? localInvoices : [...DEFAULT_INVOICES];
       }
-      renderInvoicesTable();
+      populateInvoiceYearFilter();
+      filterInvoicesTable();
       if (typeof filterContractsTable === 'function' && Array.isArray(stateContracts) && stateContracts.length > 0) {
         filterContractsTable();
       }
     }
 
-    function renderInvoicesTable() {
+    function populateInvoiceYearFilter() {
+      const sel = document.getElementById('invoiceYearFilter');
+      if (!sel) return;
+      const prev = sel.value;
+      const yearMap = {};
+      (stateInvoices || []).forEach(function(inv) {
+        const pStr = String(inv.selectedPeriod || inv.invoicePeriod || inv.period || '').trim();
+        const m = pStr.match(/Year\s+(\d+)/i);
+        if (m) {
+          const yKey = 'Year ' + m[1];
+          if (!yearMap[yKey]) {
+            yearMap[yKey] = pStr.indexOf('(') !== -1 ? pStr : yKey;
+          }
+        }
+      });
+      // Also include Year 1..N from contracts if available
+      (stateContracts || []).forEach(function(c) {
+        if (typeof computeContractYearsForSummary === 'function') {
+          computeContractYearsForSummary(c).forEach(function(yr) {
+            const yKey = 'Year ' + yr.yearNo;
+            if (!yearMap[yKey]) {
+              yearMap[yKey] = yKey + ' (' + yr.startDate + ' to ' + yr.endDate + ')';
+            }
+          });
+        }
+      });
+
+      const keys = Object.keys(yearMap).sort(function(a, b) {
+        return parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10);
+      });
+      sel.innerHTML = '<option value="">All Contract Years</option>' + keys.map(function(k) {
+        return '<option value="' + escapeHtml(k) + '">' + escapeHtml(yearMap[k]) + '</option>';
+      }).join('');
+      if (prev && keys.includes(prev)) sel.value = prev;
+    }
+
+    function getFilteredInvoices() {
+      const cQuery = (document.getElementById('invoiceContractSearchInput')?.value || '').trim().toLowerCase();
+      const invQuery = (document.getElementById('invoiceNoSearchInput')?.value || '').trim().toLowerCase();
+      const yearFilter = (document.getElementById('invoiceYearFilter')?.value || '').trim().toLowerCase();
+      const all = Array.isArray(stateInvoices) ? stateInvoices : [];
+
+      return all.filter(function(inv) {
+        const cNo = String(inv.contractNo || '').toLowerCase();
+        const iNo = String(inv.invoiceNo || '').toLowerCase();
+        const pStr = String(inv.selectedPeriod || inv.invoicePeriod || inv.period || '').toLowerCase();
+        if (cQuery && cNo.indexOf(cQuery) === -1) return false;
+        if (invQuery && iNo.indexOf(invQuery) === -1) return false;
+        if (yearFilter && pStr.indexOf(yearFilter) === -1) return false;
+        return true;
+      });
+    }
+
+    function filterInvoicesTable() {
+      renderInvoicesTable(getFilteredInvoices());
+    }
+
+    function downloadInvoicesExcel() {
+      const list = getFilteredInvoices();
+      if (!list || list.length === 0) {
+        alert('No invoice records available to export.');
+        return;
+      }
+
+      const headers = [
+        'Invoice No',
+        'Contract No',
+        'Date',
+        'Billing Period',
+        'Base',
+        'GST Paid',
+        'IT TDS',
+        'GST TDS',
+        'Total',
+        'Retention',
+        'Status',
+        'Invoice Amount (Base)',
+        'GST Paid',
+        'IT TDS Deducted',
+        'GST TDS Deducted',
+        'Total Amount',
+        'Deduction',
+        'Deduction Remarks',
+        'Retention',
+        'Retention Remarks',
+        'Payment UTR',
+        'Payment Date',
+        'Invoice Approved Date',
+        'Settled Amount',
+        'Settlement Date',
+        'Settlement UTR / Ref',
+        'Settlement Remarks'
+      ];
+
+      function csvCell(val) {
+        return '"' + String(val === null || val === undefined ? '' : val).replace(/"/g, '""') + '"';
+      }
+
+      let csv = headers.map(csvCell).join(',') + '\n';
+      list.forEach(function(inv) {
+        const base = Number(inv.baseAmount || inv.invoiceBaseAmount || 0);
+        const tax = Number(inv.taxAmount || 0);
+        const gstPaid = Number((inv.gstPaid !== undefined && inv.gstPaid !== null) ? inv.gstPaid : tax);
+        const itTds = Number(inv.itTdsDeducted || 0);
+        const gstTds = Number(inv.gstTdsDeducted || 0);
+        const retVal = Number(inv.retention || 0);
+        const tot = Number(inv.totalAmount || inv.amount || 0);
+        const finBase = Number(inv.contractAmount || base || 0);
+        const finTot = Number(inv.amount || tot || 0);
+        const ded = Number(inv.deduction || 0);
+        const settledAmt = inv.retentionSettled ? Number(inv.retentionSettledAmount || retVal || 0) : (inv.retentionSettledAmount || '');
+
+        const row = [
+          inv.invoiceNo || '',
+          inv.contractNo || '',
+          inv.invoiceDate || inv.date || '',
+          inv.period || inv.selectedPeriod || inv.invoicePeriod || '',
+          base,
+          gstPaid,
+          itTds,
+          gstTds,
+          tot,
+          retVal,
+          inv.status || 'Under Review',
+          finBase,
+          gstPaid,
+          itTds,
+          gstTds,
+          finTot,
+          ded,
+          inv.deductionRemarks || '',
+          retVal,
+          inv.retentionRemarks || '',
+          inv.paymentUtr || '',
+          inv.paymentDate || '',
+          inv.invoiceApprovedDate || '',
+          settledAmt,
+          inv.retentionSettledDate || '',
+          inv.retentionSettledUtr || '',
+          inv.retentionSettledRemarks || ''
+        ];
+        csv += row.map(csvCell).join(',') + '\n';
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Invoice_Ledger_Export_' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderInvoicesTable(filteredList) {
       const tbody = document.getElementById('invoicesTableBody');
       if (!tbody) return;
 
-      const list = Array.isArray(stateInvoices) ? stateInvoices : [];
+      const allList = Array.isArray(stateInvoices) ? stateInvoices : [];
+      const list = Array.isArray(filteredList) ? filteredList : allList;
+      const countEl = document.getElementById('invoicesRecordCount');
+      if (countEl) countEl.textContent = 'Showing ' + list.length + ' invoice' + (list.length === 1 ? '' : 's');
+
+      const badge = document.getElementById('navCountInvoices');
+      if (badge) badge.textContent = allList.length;
+
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#6B7280;padding:36px;">No invoices found for your assigned contract.</td></tr>';
-        const badge = document.getElementById('navCountInvoices');
-        if (badge) badge.textContent = '0';
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#6B7280;padding:36px;">No invoices found matching the selected filters.</td></tr>';
         updateInvoicesMetricsSummary();
         return;
       }
@@ -2956,9 +3140,6 @@
 
         return mainRow + finRow;
       }).join('');
-
-      const badge = document.getElementById('navCountInvoices');
-      if (badge) badge.textContent = list.length;
 
       updateInvoicesMetricsSummary();
     }
