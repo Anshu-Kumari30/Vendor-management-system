@@ -1928,6 +1928,31 @@
       return '₹ ' + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    async function saveContractYearRemarks(contractId, periodKey, inputId) {
+      const inp = document.getElementById(inputId);
+      const remarks = inp ? inp.value.trim() : '';
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/admin/contracts/' + contractId + '/year-remarks', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ periodKey, remarks })
+        });
+        if (res.status === 401) { handleUnauthorized(); return; }
+        if (res.ok) {
+          const data = await res.json();
+          const cObj = (stateContracts || []).find(x => String(x.id) === String(contractId));
+          if (cObj) cObj.yearWiseRemarks = data.yearWiseRemarks;
+          alert('Remarks saved!');
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to save remarks');
+        }
+      } catch (e) {
+        alert('Error saving remarks: ' + e.message);
+      }
+    }
+
     function toggleMilestoneInvoicesRow(rowId, btn) {
       const el = document.getElementById(rowId);
       if (!el) return;
@@ -2021,7 +2046,27 @@
 
         const dropId = 'msInv_' + c.id + '_' + yearNo;
         let sumInvBase = 0, sumInvGst = 0, sumInvVal = 0, sumItTds = 0, sumGstTds = 0, sumDed = 0, sumRet = 0, sumAllDed = 0, sumNetPaid = 0;
-        const invRowsHtml = yrInvoices.length > 0 ? yrInvoices.map(function(inv) {
+
+        let savedRemarksMap = {};
+        try { if (c.yearWiseRemarks) savedRemarksMap = typeof c.yearWiseRemarks === 'string' ? JSON.parse(c.yearWiseRemarks) : c.yearWiseRemarks; } catch (_) {}
+        if (!savedRemarksMap || typeof savedRemarksMap !== 'object') savedRemarksMap = {};
+        const isAdminRole = sessionUser && sessionUser.role === 'admin';
+
+        // Group invoices by common Billing Period
+        const periodGroups = [];
+        const groupMap = {};
+        yrInvoices.forEach(function(inv) {
+          const periodLabel = String(inv.selectedPeriod || inv.invoicePeriod || inv.period || ('Year ' + yearNo)).trim();
+          if (!groupMap[periodLabel]) {
+            groupMap[periodLabel] = {
+              periodLabel: periodLabel,
+              count: 0,
+              base: 0, gstPaid: 0, invVal: 0, itTds: 0, gstTds: 0, ded: 0, ret: 0, allDed: 0, netPaid: 0,
+              allSettled: true
+            };
+            periodGroups.push(groupMap[periodLabel]);
+          }
+          const g = groupMap[periodLabel];
           const base = Number(inv.invoiceBaseAmount || inv.baseAmount || 0);
           const gstPaid = Number((inv.gstPaid !== undefined && inv.gstPaid !== null) ? inv.gstPaid : (inv.taxAmount || 0));
           const invVal = Number((base + gstPaid).toFixed(2));
@@ -2031,36 +2076,44 @@
           const ret = Number(inv.retention || 0);
           const allDed = Number((itTds + gstTds + ded + ret).toFixed(2));
           const netPaid = Math.max(0, Number((invVal - allDed).toFixed(2)));
+
+          g.count += 1;
+          g.base += base; g.gstPaid += gstPaid; g.invVal += invVal;
+          g.itTds += itTds; g.gstTds += gstTds; g.ded += ded; g.ret += ret;
+          g.allDed += allDed; g.netPaid += netPaid;
+          if (ret > 0 && !inv.retentionSettled) g.allSettled = false;
+
           sumInvBase += base; sumInvGst += gstPaid; sumInvVal += invVal;
           sumItTds += itTds; sumGstTds += gstTds; sumDed += ded; sumRet += ret;
           sumAllDed += allDed; sumNetPaid += netPaid;
+        });
 
-          const periodLabel = inv.selectedPeriod || inv.invoicePeriod || inv.period || '';
-          const serviceDates = (inv.periodStart && inv.periodEnd) ? (inv.periodStart + ' to ' + inv.periodEnd) : '';
-          const periodTxt = periodLabel || serviceDates || '—';
-          const payUtrTxt = (inv.paymentDate || '—') + (inv.paymentUtr ? ' / ' + inv.paymentUtr : '');
-          const remParts = [inv.deductionRemarks, inv.retentionRemarks, inv.remarks, inv.rejectionRemarks].filter(Boolean);
-          const remTxt = remParts.length ? remParts.join(' | ') : '—';
+        const invRowsHtml = periodGroups.length > 0 ? periodGroups.map(function(g, gIdx) {
+          const remKey = 'Y' + yearNo + '_' + g.periodLabel;
+          const savedRem = savedRemarksMap[remKey] || '';
+          const remInputId = 'ywRem_' + c.id + '_' + yearNo + '_' + gIdx;
+          const remCellHtml = isAdminRole
+            ? '<div style="display:flex;gap:5px;align-items:center;"><input type="text" id="' + remInputId + '" value="' + escapeHtml(savedRem) + '" placeholder="Enter remarks" style="width:140px;padding:4px 7px;font-size:11px;border:1px solid #CBD5E1;border-radius:4px;"><button type="button" onclick="saveContractYearRemarks(' + c.id + ', \'' + escapeHtml(remKey).replace(/'/g, "\\'") + '\', \'' + remInputId + '\')" style="padding:4px 8px;font-size:10.5px;font-weight:700;background:#4937C7;color:#fff;border:none;border-radius:4px;cursor:pointer;">Save</button></div>'
+            : '<span style="font-size:11.5px;color:#475569;">' + escapeHtml(savedRem || '—') + '</span>';
 
           return '<tr style="border-bottom:1px solid #E2E8F0;background:#fff;">' +
             '<td style="padding:7px 10px;font-size:11.5px;color:#334155;">' +
-              '<div style="font-weight:600;color:#1E293B;">' + escapeHtml(periodTxt) + '</div>' +
-              (serviceDates && periodLabel && periodLabel.indexOf(serviceDates) === -1 ? '<div style="font-size:10px;color:#64748B;">' + escapeHtml(serviceDates) + '</div>' : '') +
+              '<div style="font-weight:700;color:#1E293B;">' + escapeHtml(g.periodLabel) + '</div>' +
+              '<div style="font-size:10px;color:#64748B;">' + g.count + ' Invoice' + (g.count > 1 ? 's' : '') + ' combined</div>' +
             '</td>' +
-            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:700;color:#B45309;">' + formatINR(ret) + (inv.retentionSettled ? '<div style="font-size:9.5px;color:#047857;">Settled</div>' : '') + '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:700;color:#B45309;">' + formatINR(g.ret) + (g.ret > 0 && g.allSettled ? '<div style="font-size:9.5px;color:#047857;">Settled</div>' : '') + '</td>' +
             '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;">' +
-              '<div style="font-weight:700;color:#0F172A;">' + formatINR(invVal) + '</div>' +
-              '<div style="font-size:10px;color:#64748B;">Base: ' + formatINR(base) + ' + GST: ' + formatINR(gstPaid) + '</div>' +
+              '<div style="font-weight:700;color:#0F172A;">' + formatINR(g.invVal) + '</div>' +
+              '<div style="font-size:10px;color:#64748B;">Base: ' + formatINR(g.base) + ' + GST: ' + formatINR(g.gstPaid) + '</div>' +
             '</td>' +
             '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;">' +
-              '<div style="font-weight:700;color:#B45309;">' + formatINR(allDed) + '</div>' +
-              '<div style="font-size:10px;color:#64748B;">IT: ' + formatINR(itTds) + ' | GST TDS: ' + formatINR(gstTds) + ' | Ded: ' + formatINR(ded) + ' | Ret: ' + formatINR(ret) + '</div>' +
+              '<div style="font-weight:700;color:#B45309;">' + formatINR(g.allDed) + '</div>' +
+              '<div style="font-size:10px;color:#64748B;">IT: ' + formatINR(g.itTds) + ' | GST TDS: ' + formatINR(g.gstTds) + ' | Ded: ' + formatINR(g.ded) + ' | Ret: ' + formatINR(g.ret) + '</div>' +
             '</td>' +
-            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:800;color:#047857;">' + formatINR(netPaid) + '</td>' +
-            '<td style="padding:7px 10px;font-size:11.5px;color:#334155;">' + escapeHtml(payUtrTxt) + '</td>' +
-            '<td style="padding:7px 10px;font-size:11.5px;color:#475569;">' + escapeHtml(remTxt) + '</td>' +
+            '<td style="padding:7px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;font-weight:800;color:#047857;">' + formatINR(g.netPaid) + '</td>' +
+            '<td style="padding:7px 10px;">' + remCellHtml + '</td>' +
           '</tr>';
-        }).join('') : '<tr><td colspan="7" style="padding:12px;text-align:center;color:#94A3B8;background:#fff;">No invoices submitted for Year ' + yearNo + '.</td></tr>';
+        }).join('') : '<tr><td colspan="6" style="padding:12px;text-align:center;color:#94A3B8;background:#fff;">No invoices submitted for Year ' + yearNo + '.</td></tr>';
 
         const invDropdownRow = '<tr id="' + dropId + '" style="display:none;background:#F8FAFC;">' +
           '<td colspan="8" style="padding:12px 16px;border-bottom:2px solid #CBD5E1;">' +
@@ -2072,7 +2125,6 @@
                 '<th style="padding:7px 10px;text-align:right;">Invoice Value</th>' +
                 '<th style="padding:7px 10px;text-align:right;">Deductions (All)</th>' +
                 '<th style="padding:7px 10px;text-align:right;">Total Amount Paid</th>' +
-                '<th style="padding:7px 10px;">Payment Date / UTR</th>' +
                 '<th style="padding:7px 10px;">Remarks</th>' +
               '</tr></thead>' +
               '<tbody>' + invRowsHtml + '</tbody>' +
@@ -2083,7 +2135,7 @@
                   '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#0F172A;">' + formatINR(sumInvVal) + '<div style="font-size:9.5px;font-weight:600;color:#64748B;">Base: ' + formatINR(sumInvBase) + ' + GST: ' + formatINR(sumInvGst) + '</div></td>' +
                   '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#B45309;">' + formatINR(sumAllDed) + '<div style="font-size:9.5px;font-weight:600;color:#64748B;">IT: ' + formatINR(sumItTds) + ' | GST TDS: ' + formatINR(sumGstTds) + ' | Ded: ' + formatINR(sumDed) + ' | Ret: ' + formatINR(sumRet) + '</div></td>' +
                   '<td style="padding:8px 10px;text-align:right;font-family:\'JetBrains Mono\',monospace;color:#047857;">' + formatINR(sumNetPaid) + '</td>' +
-                  '<td colspan="2" style="padding:8px 10px;"></td>' +
+                  '<td style="padding:8px 10px;"></td>' +
                 '</tr></tfoot>'
               ) : '') +
             '</table>' +

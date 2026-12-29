@@ -202,6 +202,7 @@ async function ensureSchema() {
     ['hrExcelFile', 'hrExcelFile VARCHAR(255) NULL'],
     ['hrExcelOriginalName', 'hrExcelOriginalName VARCHAR(255) NULL'],
     ['hrDeliverablesJson', 'hrDeliverablesJson LONGTEXT NULL'],
+    ['yearWiseRemarks', 'yearWiseRemarks LONGTEXT NULL'],
     ['status', "status VARCHAR(32) NOT NULL DEFAULT 'Active'"]
   ];
   for (const [name, definition] of contractColumns) {

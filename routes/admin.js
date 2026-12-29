@@ -691,6 +691,23 @@ router.get('/contracts', flexAuth, async (req, res) => {
 });
 
 // Edit contract (admin, hod only)
+router.put('/contracts/:id/year-remarks', verify_token, requireRole('admin'), async (req, res) => {
+  try {
+    const contract = await Contract.findByPk(req.params.id);
+    if (!contract) return res.status(404).json({ error: 'Contract not found' });
+    const { periodKey, remarks } = req.body;
+    let map = {};
+    try { if (contract.yearWiseRemarks) map = JSON.parse(contract.yearWiseRemarks); } catch (_) {}
+    if (!map || typeof map !== 'object') map = {};
+    map[String(periodKey || '')] = String(remarks || '').trim();
+    contract.yearWiseRemarks = JSON.stringify(map);
+    await contract.save();
+    res.json({ message: 'Remarks saved', yearWiseRemarks: contract.yearWiseRemarks });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.put('/contracts/:id', flexAuth, requireRole('admin', 'hod'), async (req, res) => {
   try {
     const contract = await Contract.findByPk(req.params.id);

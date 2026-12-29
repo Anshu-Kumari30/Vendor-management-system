@@ -24,6 +24,7 @@ const Contract = sequelize.define('Contract', {
   hrExcelOriginalName: { type: DataTypes.STRING },
   hrDeliverablesJson: { type: DataTypes.TEXT('long') },
   contractValueYearWise: { type: DataTypes.TEXT },
+  yearWiseRemarks: { type: DataTypes.TEXT('long') },
   invoicingFrequency: { type: DataTypes.STRING },
   scopeSummary: { type: DataTypes.TEXT },
   status: { type: DataTypes.ENUM('Active', 'Complete'), allowNull: false, defaultValue: 'Active' },
